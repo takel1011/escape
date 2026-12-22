@@ -33,7 +33,7 @@ const World = (() => {
           for(int i=0;i<18;i++){ if(float(i)>=q) break; float r=sqrt((float(i)+.5)/q), t=float(i)*2.39996+an; vec2 o=vec2(cos(t),sin(t))*r;
             vec2 u=v+o*px*c*7.; vec3 t1=texture2D(a,u).rgb; float m=c>.02?step(.02,coc(dz(u))+.01):0.; sum+=t1*m; w+=m;
             vec3 g=texture2D(a,v+o*px*26.).rgb; glow+=max(g-.8,0.); }
-          vec3 o=sum/w+glow/q*.75; vec2 e=v-.5; o*=1.-dot(e,e)*.42; gl_FragColor=vec4(o,1.); }`,
+          vec3 o=sum/w+glow/q*.75; vec2 e=v-.5; o*=1.-dot(e,e)*.36; float l=dot(o,vec3(.3,.59,.11)); o=mix(mix(vec3(.96,.97,1.06),vec3(1.05,1.,.93),clamp(l,0.,1.))*l,o,.62); o=mix(o,vec3(.9,.87,.86),.09); gl_FragColor=vec4(o,1.); }`,
     });
     post.add(new T3.Mesh(new T3.PlaneGeometry(2, 2), postMat));
   }
@@ -82,11 +82,12 @@ const World = (() => {
   const VS = `uniform float time,sway,lift; uniform vec2 base; uniform sampler2D mask; varying vec2 u; varying vec3 n; varying float d,m;
     void main(){ u=uv; n=normalize(mat3(modelMatrix)*normal); m=texture2D(mask,base).a; vec4 w=modelMatrix*vec4(position,1.); float t=max(position.y,0.); w.x+=sin(time*1.3+base.x*40.+position.x*.012)*t*t*sway; vec4 p=viewMatrix*w; d=-p.z; gl_Position=projectionMatrix*p; if(lift>0.){ vec4 q=projectionMatrix*vec4(p.xy,p.z+lift,1.); gl_Position.z=q.z/q.w*gl_Position.w; } }`;
   const FS = GLSL + `uniform sampler2D map; uniform float al,lit,round,side; uniform vec2 px; varying vec2 u; varying vec3 n; varying float d,m;
-    void main(){ vec4 c=texture2D(map,u); if(c.a<(lit<.5?.015:.25)) discard;
+    void main(){ vec4 c=texture2D(map,u); float halo=lit<.5&&round>0.?(texture2D(map,u,4.).a*.6+texture2D(map,u,5.).a*.5)*.17*al:0.; if(max(c.a,halo)<(lit<.5?.015:.25)) discard;
       vec3 k2=mix(forget(c.rgb),c.rgb,m); float s=dot(normalize(n),normalize(vec3(-.62,.62,.48))); k2*=mix(vec3(1.),mix(vec3(.62,.6,.82),vec3(1.16,1.12,1.),smoothstep(-.35,.95,s)),lit);
       if(lit<.5&&round>0.){ vec2 e=px*round; float bx=texture2D(map,u+vec2(e.x,0.),3.).a-texture2D(map,u-vec2(e.x,0.),3.).a, by=texture2D(map,u+vec2(0.,e.y),3.).a-texture2D(map,u-vec2(0.,e.y),3.).a;
-        float l=dot(vec2(-bx*side,-by),normalize(vec2(-.62,.7))); k2*=mix(vec3(1.),vec3(.7,.66,.9),clamp(-l,0.,1.)*.8); k2+=vec3(1.,.86,.55)*clamp(l,0.,1.)*.2*c.a; }
-      gl_FragColor=vec4(air(k2,d),c.a*al); }`;
+        float l=dot(vec2(-bx*side,-by),normalize(vec2(-.62,.7))); k2*=mix(vec3(1.),vec3(.7,.66,.9),clamp(-l,0.,1.)*.5); k2=k2*1.16+vec3(.018,.015,.022); k2+=vec3(1.,.93,.8)*clamp(l,0.,1.)*.26*c.a; }
+      // 人物のまわりに、消えのこる淡い光
+      float a=c.a*al, A=a+halo*(1.-a); vec3 r=(air(k2,d)*a+vec3(1.25,1.2,1.08)*halo*(1.-a))/max(A,.001); gl_FragColor=vec4(r,A); }`;
   function paper(t, x, y, o = {}) { return new T3.ShaderMaterial({ uniforms: { ...U, map: { value: t }, al: { value: 1 }, round: { value: 0 }, side: { value: 1 }, px: { value: new T3.Vector2() }, lit: { value: o.lit ?? 1 }, sway: { value: o.sway || 0 }, lift: { value: o.lift || 0 }, base: { value: new T3.Vector2(x / LW, 1 - y / LH) } }, vertexShader: VS, fragmentShader: FS, transparent: true, side: T3.DoubleSide }); }
   const depthMat = t => new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, map: t, alphaTest: .5, side: T3.DoubleSide });
   function stand(s, x, y, o = {}) {
