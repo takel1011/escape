@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>色わすれの絵本</title>
+<meta name="claude:search" content="ブラウザで遊べる水彩絵本ふうのアクションRPG。思い出の品を白い地図に置いて土地を生み出し、大筆で敵と戦いながら景色に色をとりもどす。A storybook action RPG in watercolor style: place keepsakes on a blank map to grow lands, fight ink stains with a giant paintbrush, and restore color. Keyboard and touch controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="ゲーム画面"></canvas>
+
+<div id="hud" hidden>
+  <div class="stat">
+    <b id="lv">1</b>
+    <div class="bars"><div class="bar hp"><i id="hp"></i></div><div class="bar ink"><i id="ink"></i></div></div>
+  </div>
+  <p id="goal"></p>
+  <div class="tools"><button id="toMap">地図</button><button id="mute">音 入</button></div>
+</div>
+<div id="boss" hidden><span id="bossName"></span><div class="bar"><i id="bossHp"></i></div></div>
+<div id="banner" aria-live="polite"><b></b><span></span></div>
+
+<div id="pad" hidden>
+  <div id="stick"><i></i></div>
+  <button id="bSkill"></button><button id="bRoll">ころがる</button><button id="bAtk">ぬる</button>
+</div>
+<button id="skillKey" hidden></button>
+
+<div id="map" hidden>
+  <div id="slots"></div>
+  <div id="tray"><p id="mapMsg"></p><div id="items"></div></div>
+</div>
+
+<div id="talk" hidden role="dialog" aria-live="polite"><b id="who"></b><p id="say"></p><i>▼</i></div>
+
+<div id="title">
+  <h1>色わすれの絵本</h1>
+  <p>品をひとつ置けば、世界がひとつ咲く。</p>
+  <div><button id="cont" hidden>つづきから</button><button id="new">はじめから</button></div>
+  <small id="keys">移動 WASD・矢印　ぬる J・Z　わざ K・X　ころがる L・スペース　わざ替え Q</small>
+</div>
+<div id="cover" class="on"><p>絵の具を といています</p></div>
+
+<script src="js/paint.js"></script>
+<script src="js/props.js"></script>
+<script src="js/lands.js"></script>
+<script src="js/actors.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/story.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
