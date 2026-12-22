@@ -41,11 +41,14 @@ addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !documen
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 cv.addEventListener('pointerdown', e => {
   if (mode !== 'play' || talking) return;
-  if (e.pointerType === 'mouse') return act();
+  if (e.pointerType === 'mouse') return e.button ? 0 : act();
   if (e.clientX >= W * .55) peek = [e.pointerId, e.clientX, e.clientY]; else if (joy.on === null) { joy.on = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; cv.setPointerCapture(e.pointerId); $('stick').style.cssText = `left:${e.clientX - 60}px;top:${e.clientY - 60}px;bottom:auto`; }
 });
 let peek = null;
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !calm) { cam.lx = -(e.clientX / W - .5) * .26; cam.ly = (e.clientY / H - .5) * .12; } else if (peek && e.pointerId === peek[0]) { cam.lx = clamp((peek[1] - e.clientX) / W * 1.3, -.42, .42); cam.ly = clamp((e.clientY - peek[2]) / H * .6, -.16, .2); } });
+// 右ドラッグで回りこみ、ホイールで寄る
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('wheel', e => { if (mode === 'play') cam.zoom = clamp((cam.zoom || 1) * Math.exp(e.deltaY * .001), .5, 1.4); }, { passive: true });
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && e.buttons & 2) { cam.ox = clamp((cam.ox || 0) - e.movementX * .005, -.8, .8); cam.oy = clamp((cam.oy || 0) + e.movementY * .003, -.22, .3); } else if (e.pointerType === 'mouse' && !calm) { cam.lx = -(e.clientX / W - .5) * .26; cam.ly = (e.clientY / H - .5) * .12; } else if (peek && e.pointerId === peek[0]) { cam.lx = clamp((peek[1] - e.clientX) / W * 1.3, -.42, .42); cam.ly = clamp((e.clientY - peek[2]) / H * .6, -.16, .2); } });
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (peek && e.pointerId === peek[0]) { peek = null; cam.lx = cam.ly = 0; } });
 cv.addEventListener('pointermove', e => { if (e.pointerId !== joy.on) return; const x = e.clientX - joy.ox, y = e.clientY - joy.oy, d = Math.hypot(x, y), k = Math.min(1, 46 / (d || 1)); joy.x = d < 9 ? 0 : x * k / 46; joy.y = d < 9 ? 0 : y * k / 46; $('stick').firstChild.style.transform = `translate(${x * k}px,${y * k}px)`; });
 const joyEnd = e => { if (e.pointerId === joy.on) { joy.on = null; joy.x = joy.y = 0; $('stick').style.cssText = ''; $('stick').firstChild.style.transform = ''; } };
@@ -145,21 +148,21 @@ function act() {
   if (h.atk > 0) h.buf = .25; else swing();
 }
 function chat() {
-  const id = scene.id; h.flip = NPCS[id][1] > h.x ? 1 : -1;
+  const id = scene.id; Hero3D.face(Math.atan2(NPCS[id][1] - h.x, (NPCS[id][2] - h.y) * World.ZS + 60));
   if (id === 'home') { if (!sv.items.length) return talk(STORY.home0, () => { sv.items.push('forest'); save(); ui(); Sound.fx('bloom'); }); const c = sv.cleared.length; return talk(STORY[c === 0 ? 'home1' : c === 1 ? 'home2' : c === 2 ? 'home3' : c === 3 ? 'home4' : 'home5']); }
   talk(STORY[sv.cleared.includes(id) ? id + 'C' : id]);
 }
 const PAINTS = ['#4db6c4', '#f7b84b', '#ef6f7d', '#8b77d8'];
 const wake = () => { if (!cam.hard && cam.show > 0) cam.show = .001; };
 function swing() {
-  wake();  if (h.roll > 0) return; h.combo = h.cool > 0 ? (h.combo + 1) % 3 : 0; h.atkLen = h.combo === 2 ? .36 : .26; h.atk = h.atkLen; h.cool = .6; h.done = new Set(); h.painted = false; h.paint = PAINTS[(Math.random() * 4) | 0]; Sound.fx('swing');
+  wake();  if (h.roll > 0) return; h.combo = h.cool > 0 ? (h.combo + 1) % 3 : 0; h.atkLen = h.combo === 2 ? .36 : .26; h.atk = h.atkLen; h.atkN = (h.atkN || 0) + 1; h.cool = .6; h.done = new Set(); h.painted = false; h.paint = PAINTS[(Math.random() * 4) | 0]; Sound.fx('swing');
   let b = null, bd = 190; for (const e of foes) if (e.hp > 0) { const d = foeDist(e, h.x, h.y) - e.rad * .6; if (d < bd) { bd = d; b = e; } }
-  if (b) { const a = Math.atan2(b.y - h.y, b.x - h.x); h.dx = Math.cos(a); h.dy = Math.sin(a); if (Math.abs(h.dx) > .15) h.flip = Math.sign(h.dx); h.back = h.dy < -.75; }
+  if (b) { const a = Math.atan2(b.y - h.y, b.x - h.x); h.dx = Math.cos(a); h.dy = Math.sin(a); }
 }
 function roll() { if (mode !== 'play' || talking || h.roll > 0 || h.rcd > 0) return; wake(); h.roll = .36; h.rcd = .5; h.atk = 0; const m = move(); if (m[0] || m[1]) { const d = Math.hypot(...m); h.dx = m[0] / d; h.dy = m[1] / d; } Sound.fx('swing'); }
 function cycle() { if (sv.skills.length < 2) return; sv.skill = sv.skills[(sv.skills.indexOf(sv.skill) + 1) % sv.skills.length]; banner(SKILLS[sv.skill], SKILL_NOTE[sv.skill]); Sound.fx('ui'); save(); ui(); }
 function skill() {
-  if (mode !== 'play' || talking || h.ink < 50 || h.roll > 0) return; wake(); h.ink -= 50; Sound.fx('skill'); h.inv = Math.max(h.inv, .5); const k = sv.skill;
+  if (mode !== 'play' || talking || h.ink < 50 || h.roll > 0) return; wake(); h.ink -= 50; h.cast = .42; Sound.fx('skill'); h.inv = Math.max(h.inv, .5); const k = sv.skill;
   if (k === 'ring') { waves.push({ x: h.x, y: h.y, r: 10, max: 190, seen: new Set() }); paintAt(h.x, h.y, 210); }
   if (k === 'tea') { const v = Math.round(maxHp() * .45); h.hp = Math.min(maxHp(), h.hp + v); nums.push({ x: h.x, y: h.y - 100, s: '+' + v, t: 1, c: '#c9f59b' }); burst(h.x, h.y - 40, 30); }
   if (k === 'moon') for (const o of [-.22, 0, .22]) { const a = Math.atan2(h.dy, h.dx) + o; shots.push({ x: h.x, y: h.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 420, t: .9, mine: true, seen: new Set() }); }
@@ -196,14 +199,14 @@ function update(dt) {
   if (hitstop > 0) { hitstop -= dt; return; }
   for (const k of ['inv', 'hurt', 'cool', 'buf', 'rcd']) h[k] = Math.max(0, (h[k] || 0) - dt);
   // 主人公
-  const [mx, my] = move(); h.moving = !!(mx || my) && h.atk <= 0;
+  let [mx, my] = move(); { const c = Math.cos(cam.ox || 0), s = Math.sin(cam.ox || 0); [mx, my] = [mx * c + my * s, my * c - mx * s]; } const go = !!(mx || my), ak = 1 - Math.exp(-dt * (go ? 13 : 17)); h.vx = (h.vx || 0) + ((h.atk > 0 || h.roll > 0 ? 0 : mx * 205) - (h.vx || 0)) * ak; h.vy = (h.vy || 0) + ((h.atk > 0 || h.roll > 0 ? 0 : my * 160) - (h.vy || 0)) * ak; h.moving = h.atk <= 0 && Math.hypot(h.vx, h.vy) > 14;
   if (h.roll > 0) { h.roll -= dt; h.x += h.dx * 430 * dt; h.y += h.dy * 330 * dt; }
   else if (h.atk > 0) {
     h.atk -= dt; const p = 1 - h.atk / h.atkLen; h.x += h.dx * 70 * dt; h.y += h.dy * 50 * dt;
     if (p > .22 && !h.painted) { h.painted = true; if (scene.dim) paintAt(h.x + h.dx * 62, h.y + h.dy * 44, 78, 500); }
     if (p > .2 && p < .85) for (const e of foes) if (e.hp > 0 && !h.done.has(e) && (e.z || 0) < 90) { const d = foeDist(e, h.x, h.y); if (d < 92 + e.rad * .8 + (h.combo === 2 ? 18 : 0) && ((e.x - h.x) * h.dx + (e.y - h.y) * h.dy > -e.rad * .7)) { h.done.add(e); hitFoe(e, power() * (h.combo === 2 ? 1.7 : 1), h.x, h.y, h.combo === 2 ? 380 : 190); } }
     if (h.atk <= 0 && h.buf > 0) { h.buf = 0; swing(); }
-  } else if (h.moving) { h.x += mx * 205 * dt; h.y += my * 160 * dt; const d = Math.hypot(mx, my); h.dx = mx / d; h.dy = my / d; if (Math.abs(mx) > .15) h.flip = Math.sign(mx); h.back = my < -.4 && Math.abs(mx) < .75; h.step += dt * 12; }
+  } else if (h.moving) { h.x += h.vx * dt; h.y += h.vy * dt; if (go) { const d = Math.hypot(mx, my); h.dx = mx / d; h.dy = my / d; } }
   h.x += (h.kx || 0) * dt; h.y += (h.ky || 0) * dt; h.kx = (h.kx || 0) * Math.exp(-dt * 7); h.ky = (h.ky || 0) * Math.exp(-dt * 7);
   collide(h); const np = NPCS[scene.id]; if (np) push(h, np[1], np[2], 36, 20);
   stopT = Math.max(0, stopT - dt);
@@ -258,33 +261,26 @@ function camera(k, dt = 0) {
   // 土地に入った時と色がもどった時は、景色をひと目見わたす
   if (cam.show > 0) { cam.show -= dt; if (!cam.hard && dt && (joy.x || joy.y || keys.l || keys.r || keys.u || keys.d)) cam.show = 0; if (cam.show <= 0) { cam.hard = false; cam.ease = 1.5; } }
   if (cam.ease > 0) { cam.ease -= dt; k *= .5; }
-  const see = cam.show > 0, base = 820 * VH / 690, half = VW * .4, t = { x: clamp(h.x + h.dx * 40, half, LW - half), y: clamp(h.y - 10, 540, 880), d: base, e: .385, yaw: clamp((h.x - LW / 2) / LW, -.5, .5) * -.16, up: .177 };
+  const see = cam.show > 0, base = 640 * (cam.zoom || 1) * VH / 690, half = VW * .4, t = { x: clamp(h.x + h.dx * 40, half, LW - half), y: clamp(h.y - 10, 540, 880), d: base, e: .385, yaw: clamp((h.x - LW / 2) / LW, -.5, .5) * -.16, up: .177 };
   if (boss) t.d *= 1.1;
   if (mode === 'title') Object.assign(t, { x: 1130, y: 590, d: base * 1.12, e: .23, yaw: calm ? .1 : Math.sin(T * .16) * .3, up: .25 });
   else if (see) Object.assign(t, { x: 1150, y: 590, d: base * 1.08, e: .2, yaw: Math.max(-.26, .26 - cam.show * .17), up: .22 });
-  if (dt === 0 && k >= 1) k = 1; World.look(t, k, dt); const l = World.view.look; l.x += (cam.lx - l.x) * .09; l.y += (cam.ly - l.y) * .09;
+  if (dt === 0 && k >= 1) k = 1; World.look(t, k, dt); const l = World.view.look; l.x += (cam.lx + (cam.ox || 0) - l.x) * .12; l.y += (cam.ly + (cam.oy || 0) - l.y) * .12;
 }
 
 // ---- 描画 ----
 // 3Dの舞台は World が、その上の文字・光・しぶきはこの2D画面が受けもつ
 const [glowC] = (() => { const [c, g] = mk(128, 128, 1); const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,205,120,.75)'); q.addColorStop(.4, 'rgba(255,170,80,.25)'); q.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return [c]; })();
 const BOX = { blot: [120, 120, 60, 100], moth: [150, 130, 75, 112], nib: [160, 110, 85, 92] }, BIG = [460, 420, 230, 345];
-function drawSwoosh(g) {
-  const p = 1 - h.atk / h.atkLen, e = 1 - (1 - p) ** 3, a = Math.atan2(h.dy * .8, h.dx), s = h.combo % 2 ? -1 : 1, R = h.combo === 2 ? 88 : 72;
-  g.scale(1, .82);
-  for (let i = 0; i < 9; i++) { const st = a - s * 2.1 + s * i * .03, en = a - s * 2.1 + s * e * (3.9 - i * .1); g.strokeStyle = i === 1 ? '#fffbe6' : i > 6 ? INK : h.paint; g.lineWidth = i === 0 ? 13 : 3.5; g.globalAlpha = Math.min(1, (1 - p) * 2.4) * (i ? .9 : .6); g.beginPath(); g.arc(0, 0, R - 14 + i * 4, st + (en - st) * Math.max(0, p * 1.3 - .3), en, s < 0); g.stroke(); }
-}
 function stage() {
   const { actor, decal } = World; World.begin();
   for (const p of scene.props) { const hid = mode !== 'title' && !cam.hard && h.y < p.y - 4 && p.y - h.y < (p.rad ? 230 : 120) && Math.abs(h.x - p.x) < p.s.w * .36; p.al = lerp(p.al ?? 1, hid ? .4 : 1, .14); }
   for (const m of marks) { const k = clamp(1 - m.t / m.T, 0, 1); decal('disc', m.x, m.y, m.r, m.r * .6, '#46236e', .32); decal('disc', m.x, m.y, m.r * k, m.r * .6 * k, '#46236e', .4); decal(8, m.x, m.y, m.r, m.r * .6, '#fff6df', .95); if (m.rain) decal('blob', m.x, m.y, 26, 16); }
   if (boss && boss.st === 'tell' && boss.act === 'dash') { const c = Math.cos(boss.a) * 200, q = Math.sin(boss.a) * 150; decal('bar', boss.x + c, boss.y + q, Math.hypot(c, q * World.ZS), 34, '#ff6e5a', .42, -Math.atan2(q * World.ZS, c)); }
   for (const w of waves) for (let i = 0; i < 5; i++) { const r = Math.max(1, w.r - i * 11); decal(12, w.x, w.y, r, r * .68, [...PAINTS, '#fffbe6'][i], 1 - w.r / w.max * .8, 0, 8); }
-  if (mode === 'title') return;
+  if (mode === 'title') return Hero3D.hide();
   for (const e of foes) if (Math.abs(e.x - World.view.x) < VW * 1.1) { const b = e.boss ? BIG : BOX[e.kind]; decal('blob', e.x, e.y, e.rad * (e.boss ? 1.5 : 1.2), e.rad * .55, '#ffffff', 1 / (1 + (e.z || 0) / 160)); actor(e.id, ...b, e.x, e.y, e.z || 0, e.flip, g => drawFoe(g, { ...e, z: 0 }, stopT > 0 ? 0 : T), { al: stopT > 0 ? .8 : 1, k: e.boss ? 1.14 : 1.16, res: e.boss ? 1.8 : 2.6, slow: 1 }); }
-  decal('blob', h.x, h.y, 27, 13); const blink = h.inv > 0 && h.roll <= 0 && Math.sin(T * 40) > .3;
-  actor('hero', 260, 240, 130, 190, h.x, h.y, 0, h.flip, g => { if (h.hp <= 0) { g.translate(0, -8); g.rotate(-1.5); } drawHero(g, h, T); }, { al: blink ? .45 : 1, res: 3, k: 1.02 });
-  if (h.atk > 0) actor('swoosh', 240, 200, 120, 100, h.x, h.y, 30, 1, drawSwoosh, { front: 26, noShadow: true });
+  decal('blob', h.x, h.y, 27, 13); Hero3D.draw(h);
   const n = NPCS[scene.id]; if (n) { decal('blob', n[1], n[2], 32, 14); actor('npc', 200, 180, 100, 160, n[1], n[2], 0, n[1] < h.x ? 1 : -1, g => drawNpc(g, n[0], T), { k: 1.14, res: 2.8, slow: 1 }); }
   if (treasure) { decal('blob', treasure.x, treasure.y, 24, 11); actor('star', 230, 200, 115, 140, treasure.x, treasure.y, 8, 1, g => { const k = Math.min(1, treasure.t), b = Math.abs(Math.sin(T * 2)) * 8; g.scale(k, k); g.drawImage(glowC, -90, -124, 180, 180); g.save(); g.translate(0, -34); g.rotate(T * .4); for (let i = 0; i < 8; i++) { g.rotate(TAU / 8); g.fillStyle = 'rgba(255,236,150,.5)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-9, -78); g.lineTo(9, -78); g.fill(); } g.restore(); star(g, 0, -34 - b, 24, '#ffd45a'); star(g, 0, -34 - b, 11, '#fff8d0'); }, { noShadow: true }); }
   parts.forEach(p => { if (p.kind !== 'heal' || (p.t < 2 && Math.sin(T * 20) > 0)) return; p.id ??= 'h' + ++uid; decal('blob', p.x, p.y, 13, 6); actor(p.id, 50, 50, 25, 42, p.x, p.y, 6 + Math.sin(T * 4) * 4, 1, g => { inked(g, oval(0, -10, 9, 9), '#ff7f6b', '#c43d52'); dab(g, -3, -13, 2.6, 2, 0, '#fff'); inked(g, shape([[0, -19], [6, -28], [14, -26], [7, -19]]), '#a9d86a', '#4d9a5a', 1.6); }, { still: true, k: 1.2 }); });
@@ -359,5 +355,5 @@ let last = 0; function frame(t) { const dt = Math.min(.04, (t - last) / 1000 || 
 $('new').onclick = () => { Sound.start(); sv = fresh(); save(); mode = 'play'; Object.assign(h, { x: 1130, y: 690, hp: maxHp(), ink: 0 }); ui(); Sound.play('home'); talk(STORY.open, () => banner('灯りの実の家', 'ランタに 話しかけてみよう')); };
 $('cont').onclick = () => { Sound.start(); sv = Object.assign(fresh(), load()); mode = 'play'; h.hp = maxHp(); ui(); Sound.play('home'); banner('灯りの実の家', 'おかえりなさい'); };
 const old = load(); if (old && old.items && old.items.length) { $('cont').hidden = false; $('title').querySelector('div').prepend($('cont')); } else $('cont').remove();
-try { World.init($('world')); resize(); mode = 'start'; enter('home', true); requestAnimationFrame(frame); }
+try { World.init($('world')); resize(); Hero3D.warm(); mode = 'start'; enter('home', true); requestAnimationFrame(frame); }
 catch (e) { $('cover').firstElementChild.textContent = 'この端末では 3D表示（WebGL）が使えないようです'; console.error(e); }

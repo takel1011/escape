@@ -10,7 +10,8 @@
 | `js/props.js` | 小物と色見本 `RAMP`（家、ティーポット、三日月…） |
 | `js/lands.js` | 土地ごとの色・配置・敵 `LANDS` |
 | `js/world.js` | 描いた絵を3D空間に立てる舞台（地形、レリーフ化、影、草、カメラ、ぼけ） |
-| `js/actors.js` | 主人公・住人・敵・ボスの作画と、人物用の画材（`inked` `rope` `trim` `gem` `eye`） |
+| `js/hero.js` | 主人公の立体モデル（距離関数の造形→メッシュ、骨とIK、布の物理、筆の軌跡） |
+| `js/actors.js` | 住人・敵・ボスの作画と、人物用の画材（`inked` `rope` `trim` `gem` `eye`） |
 | `js/audio.js` | 曲と効果音 |
 | `js/story.js` | せりふ、わざ、地図のマス |
 | `js/game.js` | 操作・戦い・地図・画面表示 |
