@@ -24,12 +24,16 @@ const World = (() => {
     // ミニチュアのようなピントのぼけと、光のにじみ
     postCam = new T3.OrthographicCamera(-1, 1, 1, -1, 0, 1); post = new T3.Scene();
     postMat = new T3.ShaderMaterial({
-      uniforms: { a: { value: null }, z: { value: null }, px: { value: new T3.Vector2() }, f: { value: 900 }, q: { value: low ? 8 : 18 } }, depthTest: false, depthWrite: false,
+      uniforms: { a: { value: null }, z: { value: null }, px: { value: new T3.Vector2() }, edge: { value: new T3.Vector2() }, f: { value: 900 }, q: { value: low ? 8 : 18 } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: `varying vec2 v; uniform sampler2D a,z; uniform vec2 px; uniform float f,q;
+      fragmentShader: `varying vec2 v; uniform sampler2D a,z; uniform vec2 px,edge; uniform float f,q;
         float dz(vec2 u){ float n=texture2D(z,u).x*2.-1.; return 2.*60.*9000./(9060.-n*8940.); }
         float coc(float d){ return d<f ? smoothstep(.22,.6,1.-d/f) : smoothstep(.45,2.6,d/f-1.)*.75; }
-        void main(){ float d=dz(v), c=coc(d); vec3 s=texture2D(a,v).rgb, sum=s, glow=vec3(0.); float w=1., an=2.4*fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);
+        // 輪郭の段差を、縁に沿ってならす (FXAA)
+        vec3 even(vec2 u){ vec3 L=vec3(.3,.59,.11), m=texture2D(a,u).rgb; vec2 p=px*edge; float nw=dot(min(texture2D(a,u+vec2(-1.,-1.)*p).rgb,1.),L), ne=dot(min(texture2D(a,u+vec2(1.,-1.)*p).rgb,1.),L), sw=dot(min(texture2D(a,u+vec2(-1.,1.)*p).rgb,1.),L), se=dot(min(texture2D(a,u+p).rgb,1.),L), k=dot(min(m,1.),L);
+          float lo=min(k,min(min(nw,ne),min(sw,se))), hi=max(k,max(max(nw,ne),max(sw,se))); if(hi-lo<max(.04,hi*.1)) return m; vec2 r=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se)); float q=1./(min(abs(r.x),abs(r.y))+max((nw+ne+sw+se)*.03125,.0078)); r=clamp(r*q,-8.,8.)*p;
+          vec3 A=.5*(texture2D(a,u+r*(1./3.-.5)).rgb+texture2D(a,u+r*(2./3.-.5)).rgb), B=A*.5+.25*(texture2D(a,u-r*.5).rgb+texture2D(a,u+r*.5).rgb); float b=dot(min(B,1.),L); return b<lo||b>hi?A:B; }
+        void main(){ float d=dz(v), c=coc(d); vec3 s=even(v), sum=s, glow=vec3(0.); float w=1., an=2.4*fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);
           for(int i=0;i<18;i++){ if(float(i)>=q) break; float r=sqrt((float(i)+.5)/q), t=float(i)*2.39996+an; vec2 o=vec2(cos(t),sin(t))*r;
             vec2 u=v+o*px*c*7.; vec3 t1=texture2D(a,u).rgb; float m=c>.02?step(.02,coc(dz(u))+.01):0.; sum+=t1*m; w+=m;
             vec3 g=texture2D(a,v+o*px*26.).rgb; glow+=max(g-.8,0.); }
@@ -41,7 +45,7 @@ const World = (() => {
     if (!gl) return; ratio = Math.min(devicePixelRatio || 1, [low ? 1.4 : 1.6, 1.1, .8][tier]); gl.setPixelRatio(ratio); gl.setSize(w, h, false);
     rt && (rt.depthTexture.dispose(), rt.dispose()); const W = Math.round(w * ratio), H = Math.round(h * ratio);
     rt = new T3.WebGLRenderTarget(W, H); rt.depthTexture = new T3.DepthTexture(W, H, T3.UnsignedIntType);
-    postMat.uniforms.a.value = rt.texture; postMat.uniforms.z.value = rt.depthTexture; postMat.uniforms.px.value.set(ratio / W, ratio / H); cam3.aspect = w / h; cam3.updateProjectionMatrix();
+    postMat.uniforms.a.value = rt.texture; postMat.uniforms.z.value = rt.depthTexture; postMat.uniforms.px.value.set(ratio / W, ratio / H); postMat.uniforms.edge.value.set(1 / ratio, 1 / ratio); cam3.aspect = w / h; cam3.updateProjectionMatrix();
   }
   function tex(c, mip = true) { const t = new T3.CanvasTexture(c); t.wrapS = t.wrapT = T3.MirroredRepeatWrapping; t.anisotropy = 8; if (!mip) { t.generateMipmaps = false; t.minFilter = T3.LinearFilter; t.wrapS = t.wrapT = T3.ClampToEdgeWrapping; } return t; }
 

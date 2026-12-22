@@ -102,9 +102,9 @@ const Hero3D = (() => {
         attribute vec3 color; attribute vec2 extra; ${o.cloth ? 'attribute vec3 rest;' : ''} varying vec3 vn,vc,vr,vv; varying vec2 ve; varying float d;
         void main(){ vec3 q=position, N=normal; vr=${o.cloth ? 'rest' : 'position'}; vc=color; ve=extra;
           ${o.skin ? '#include <skinbase_vertex>\n vec4 sv=vec4(q,1.); mat4 S=skinWeight.x*boneMatX+skinWeight.y*boneMatY+skinWeight.z*boneMatZ+skinWeight.w*boneMatW; q=(S*sv).xyz; N=mat3(S)*N;' : ''}
-          vn=normalize(N); vec4 w=modelMatrix*vec4(q,1.); vv=normalize(cameraPosition-w.xyz); vec4 p=viewMatrix*w; ${o.line ? 'p.xyz+=normalize(mat3(viewMatrix)*vn)*(-p.z)*.00085;' : ''} d=-p.z; gl_Position=projectionMatrix*p; vec4 z=projectionMatrix*vec4(p.xy,p.z+22.,1.); gl_Position.z=z.z/z.w*gl_Position.w; }`,
+          vn=normalize(N); vec4 w=modelMatrix*vec4(q,1.); vv=normalize(cameraPosition-w.xyz); vec4 p=viewMatrix*w; ${o.line ? 'p.xyz+=normalize(mat3(viewMatrix)*vn)*(-p.z)*.00135;' : ''} d=-p.z; gl_Position=projectionMatrix*p; vec4 z=projectionMatrix*vec4(p.xy,p.z+22.,1.); gl_Position.z=z.z/z.w*gl_Position.w; }`,
       fragmentShader: glsl + `uniform vec3 paint; uniform float blink,fade; uniform sampler2D hg; varying vec3 vn,vc,vr,vv; varying vec2 ve; varying float d;
-        void main(){ ${o.line ? 'gl_FragColor=vec4(air(mix(vec3(.13,.09,.17),vc*.3,.35),d),fade);' : `
+        void main(){ ${o.line ? 'gl_FragColor=vec4(air(mix(vec3(.16,.12,.2),vc*.42,.5),d),fade);' : `
           vec3 n=normalize(vn), a=abs(n); ${o.cloth ? 'if(dot(n,vv)<0.) n=-n;' : ''} float tx=texture2D(hg,vr.xy*.022).r*.4+texture2D(hg,vr.zy*.022).r*.4+texture2D(hg,vr.xy*.07+vr.z*.03).r*.2;
           vec3 c=mix(vc,paint*(.62+.55*vc.r),step(.5,ve.y)*${o.cloth ? '0.' : '1.'}); ${o.skin && !o.line ? `if(ve.y>.2&&ve.y<.3){ vec2 p=vec2(abs(vr.x),vr.y); float w=.09;
             float lid=111.5-pow(abs(p.x-2.7),2.)*.13, low=110.45+pow(abs(p.x-2.75),2.)*.12; float e=smoothstep(-w,w,lid-p.y)*smoothstep(-w,w,p.y-low)*smoothstep(1.75,1.55,abs(p.x-2.75));
