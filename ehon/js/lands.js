@@ -38,17 +38,22 @@ const LANDS = {
     foes: [[620, 740, 'blot'], [700, 800, 'moth'], [800, 700, 'nib'], [1000, 780, 'blot'], [1060, 840, 'nib'], [1330, 800, 'moth'], [1400, 720, 'blot'], [1460, 780, 'nib']], boss: 'blank',
   },
 };
+for (const k of ['tree', 'bush']) { const f = P[k]; P[k] = (...a) => Object.assign(f(...a), { leaf: true }); }
 const pathY = x => 745 + Math.sin(x * .0042) * 62 + Math.sin(x * .011) * 16;
 const rimY = x => 415 + Math.sin(x * .006) * 16 + Math.sin(x * .017) * 9;
 
 function paintFar(L) {
-  const W = 1700, H = 600, r = rng(L.seed + 100), [c, g] = mk(W, H, 1.1);
+  const W = 1700, H = 600, r = rng(L.seed + 100), out = [];
+  let c, g; const sheet = () => { [c, g] = mk(W, H, 1.1); out.push(c); };
+  sheet();
   const q = g.createLinearGradient(0, 0, 0, H * .8); L.sky.forEach((k, i) => q.addColorStop(i / 2, k));
   g.fillStyle = q; g.fillRect(0, 0, W, H);
   const n = noise2(L.seed);
   for (let i = 0; i < 2600; i++) { const x = r() * W, y = r() * 400; dab(g, x, y, 34 + r() * 40, 5 + r() * 9, -.12, tone(L.sky, y / 400 + (n(x * .006, y * .012) - .5) * .5), .28); }
   if (L.stars) { for (let i = 0; i < 260; i++) dab(g, r() * W, r() * 300, .7 + r() * 1.5, .7 + r() * 1.5, 0, '#fff8d0', .5 + r() * .5); for (let i = 0; i < 9; i++) star(g, r() * W, 30 + r() * 180, 5 + r() * 4, '#ffeeb0'); }
+  grain(g, W, H, r, 4000);
   // 入道雲
+  sheet();
   for (let k = 0; k < 7; k++) {
     const cx = k * 270 + r() * 120, cy = 150 + r() * 110, s = .7 + r() * .7, cr = L.stars ? ['#d3b6da', '#9d90c8', '#6f73b4', '#535a9c'] : ['#ffffff', '#fff3dc', tone(L.sky, .75).replace(/.*/, m => '#' + m.match(/\d+/g).map(v => (+v).toString(16).padStart(2, '0')).join('')), '#c9a9b8'];
     const puffs = Array.from({ length: 11 }, (_, i) => { const u = (i - 5) / 5.5; return [cx + u * 130 * s + (r() - .5) * 20, cy - (1 - u * u) * (26 + r() * 46) * s, (22 + (1 - u * u) * 26 + r() * 10) * s]; }).sort((p, q) => p[1] - q[1]);
@@ -56,6 +61,7 @@ function paintFar(L) {
   }
   // 遠い丘が三重に
   L.hills.forEach((ramp, k) => {
+    sheet();
     const by = 268 + k * 50, f = x => by + Math.sin(x * (.0048 + k * .0016) + k * 2 + L.seed) * 42 + Math.sin(x * .014 + k) * 13;
     g.fillStyle = tone(ramp, .45); g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 10) g.lineTo(x, f(x)); g.lineTo(W, H); g.fill();
     for (let i = 0; i < 3600; i++) { const x = r() * W, d = r() * 130, y = f(x) + d + 2; dab(g, x, y, 13 + r() * 12, 2.5 + r() * 4, Math.cos(x * .0048 + k * 2 + L.seed) * .25, tone(ramp, .16 + d / 260 + r() * .24 + n(x * .01, y * .02) * .2), .5); }
@@ -63,17 +69,16 @@ function paintFar(L) {
     // 奇妙な遠景: きのこ塔や渦巻き岩
     for (let i = 0; i < 3; i++) { const x = 160 + i * 540 + k * 170 + r() * 80, y = f(x) + 6, h = 50 + r() * 70; if (k < 2) { inkLine(g, [[x, y], [x + 7, y - h * .5], [x + 4, y - h]], 11, tone(ramp, .5), .95); dab(g, x + 4, y - h, 26, 13, -.1, tone(ramp, .62)); dab(g, x, y - h - 4, 21, 8, -.1, tone(ramp, .22), .85); } }
     const m = g.createLinearGradient(0, by - 40, 0, by + 130); m.addColorStop(0, 'rgba(255,255,255,0)'); m.addColorStop(1, L.sky[2]);
-    g.globalAlpha = L.stars ? .1 : .32 - k * .08; g.fillStyle = m; g.fillRect(0, by - 40, W, 300); g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-atop'; g.globalAlpha = L.stars ? .1 : .32 - k * .08; g.fillStyle = m; g.fillRect(0, by - 40, W, 300); g.globalAlpha = 1;
   });
-  grain(g, W, H, r, 6000);
-  return c;
+  return out;
 }
 function paintGround(L, props) {
   const r = rng(L.seed), [c, g] = mk(LW, LH), n = noise2(L.seed + 5), n2 = noise2(L.seed + 9);
-  g.save(); g.beginPath(); g.moveTo(0, LH); for (let x = 0; x <= LW; x += 12) g.lineTo(x, rimY(x)); g.lineTo(LW, LH); g.closePath(); g.clip();
+  g.save();
   g.fillStyle = tone(L.ground, .42); g.fillRect(0, 0, LW, LH);
   const lit = (x, y) => .5 + (n(x * .0045, y * .009) - .5) * .85 + (n2(x * .02, y * .035) - .5) * .3 + (y - 700) / 2400;
-  for (let i = 0; i < 15000; i++) { const x = r() * LW, y = 390 + r() * 620; dab(g, x, y, 12 + r() * 20, 3 + r() * 5, (r() - .5) * .5, tone(L.ground, lit(x, y) + (r() - .5) * .16), .5); }
+  for (let i = 0; i < 15000; i++) { const x = r() * LW, y = 290 + r() * 720; dab(g, x, y, 12 + r() * 20, 3 + r() * 5, (r() - .5) * .5, tone(L.ground, lit(x, y) + (r() - .5) * .16), .5); }
   // 小道
   for (let i = 0; i < 6500; i++) { const x = r() * LW, d = (r() + r() - 1) * (1 + .35 * n2(x * .01, 3)), y = pathY(x) + d * 58; dab(g, x, y, 9 + r() * 17, 2.5 + r() * 4, Math.cos(x * .0042) * .25, tone(L.path, .12 + Math.abs(d) * .42 + (n2(x * .015, y * .03)) * .35), .62); }
   for (let i = 0; i < 130; i++) { const x = r() * LW, y = pathY(x) + (r() < .5 ? -1 : 1) * (38 + r() * 26), s = 3 + r() * 6; dab(g, x + 1, y + 2, s + 1, s * .6 + 1, 0, INK, .5); dab(g, x, y, s, s * .6, 0, tone(L.path, .3 + r() * .4)); dab(g, x - s * .25, y - s * .2, s * .5, s * .22, 0, '#fff', .5); }
@@ -87,15 +92,6 @@ function paintGround(L, props) {
     for (let i = 0; i < a / 6; i++) dab(g, x + (r() * 2 - 1) * a * .8, y + (r() * 2 - 1) * b * .8, 9 + r() * 16, 1.1, 0, '#fffbe0', .75);
     g.restore();
   }
-  // 草と花 (密集と余白をつくる)
-  const spots = [];
-  for (let i = 0; i < 1700; i++) { const x = r() * LW, y = rimY(x) + 12 + r() * 560; if (Math.abs(y - pathY(x)) < 54 || inPond(L, x, y, 1.1)) continue; if (n(x * .008, y * .014) > .42) spots.push([x, y]); }
-  spots.sort((a, b) => a[1] - b[1]);
-  for (const [x, y] of spots) { if (r() < .74) tuft(g, r, x, y, 11 + r() * 11, L.ground); else { const k = Math.floor(n2(x * .006, y * .01) * 9) % L.flowers.length; for (let j = 0; j < 3; j++) flower(g, r, x + (r() - .5) * 30, y + (r() - .5) * 12, 4 + r() * 3.4, L.flowers[k]); } }
-  // 奥の茂み: 丘のへりを縁どる
-  for (let x = -20; x < LW + 40; x += 34 + r() * 26) { const s = 26 + r() * 30; clump(g, r, x, rimY(x) - s * .3, s * 1.15, s, L.hedge[Math.floor(n(x * .008, 7) * L.hedge.length * .999)], 5.5); }
-  // 小物の影
-  for (const p of props) if (p.rad) { for (let i = 6; i--;) dab(g, p.x + p.rad * .3, p.y + 3, p.rad * (1 + i * .13), p.rad * (.26 + i * .035), 0, '#33205c', .085); }
   g.globalCompositeOperation = 'source-atop'; grain(g, LW, LH, r, 9000); g.globalCompositeOperation = 'source-over';
   return c;
 }
@@ -105,12 +101,9 @@ function buildLand(id, done) {
   const L = LANDS[id], r = rng(L.seed + 50);
   const props = L.props(r).map(([s, x, y, rad, tag]) => ({ s, x, y, rad, tag }));
   // 手前の縁と両端を木立で額縁のように囲う
-  for (let i = 0; i < 9; i++) props.push({ s: P.bush(L.seed * 9 + i, L.hedge[i % L.hedge.length], 1.3 + r() * .4, i % 2 ? L.flowers[i % L.flowers.length] : null), x: 90 + i * 280 + r() * 90, y: LH + 2 + r() * 20, rad: 0 });
-  const k = L.white ? 1 : .35;
-  if (!L.fadeCache) { L.fadeCache = 1; }
-  for (const p of props) { if (!done) p.f = faded(p.s.c, k); p.col = done ? 1 : 0; }
-  const color = paintGround(L, props), far = paintFar(L);
-  const [now, ng] = mk(LW, LH);
-  ng.setTransform(1, 0, 0, 1, 0, 0); ng.drawImage(done ? color : faded(color, k), 0, 0);
-  return { id, L, props, color, far, farF: done ? null : faded(far, k), now, ng, hue: done ? 1 : 0 };
+  for (let i = 0; i < 9; i++) props.push({ s: P.bush(L.seed * 9 + i, L.hedge[i % L.hedge.length], 1.3 + r() * .4, i % 2 ? L.flowers[i % L.flowers.length] : null), x: 90 + i * 280 + r() * 90, y: LH + 2 + r() * 20, rad: 0, leaf: true });
+  for (const p of props) { p.col = done ? 1 : 0; p.leaf ??= p.s.leaf; }
+  // mask: 色がもどった所ほど白い。景色はすべてこれを見て色づく
+  const [mask, mg] = mk(LW, LH, .25); if (done) mg.fillRect(0, 0, LW, LH);
+  return { id, L, props, color: paintGround(L, props), far: paintFar(L), mask, mg, dim: !done, hue: done ? 1 : 0 };
 }

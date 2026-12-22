@@ -7,7 +7,7 @@ let VW = 960, VH = 540, SC = 1, W = 0, H = 0;
 let mode = 'load', scene = null, T = 0, shake = 0, stopT = 0, hitstop = 0;
 let foes = [], shots = [], marks = [], parts = [], nums = [], reveals = [], motes = [], waves = [], treasure = null, boss = null;
 let total = 0, left = 0, bossOut = false;
-const cam = { x: 0, y: 0 };
+const cam = { show: 0, ease: 0, hard: false, lx: 0, ly: 0 };
 const fresh = () => ({ lv: 1, xp: 0, items: [], placed: {}, cleared: [], seen: {}, skills: ['ring'], skill: 'ring', atk: 0, hp: 0, wind: 0 });
 let sv = fresh();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch { } };
@@ -17,7 +17,7 @@ const maxHp = () => 100 + (sv.lv - 1) * 12 + sv.hp, power = () => 10 + sv.lv * 3
 
 function resize() {
   W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio || 1, 2);
-  cv.width = W * d; cv.height = H * d;
+  cv.width = W * d; cv.height = H * d; World.size(W, H);
   if (W >= H) { VH = 690; VW = VH * W / H; if (VW > 1500) { VW = 1500; VH = VW * H / W; } } else { VW = 460; VH = Math.min(1020, VW * H / W); VW = VH * W / H; }
   SC = cv.height / VH; if (mode === 'map') openMap();
 }
@@ -42,8 +42,11 @@ if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch')
 cv.addEventListener('pointerdown', e => {
   if (mode !== 'play' || talking) return;
   if (e.pointerType === 'mouse') return act();
-  if (e.clientX < W * .55 && joy.on === null) { joy.on = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; cv.setPointerCapture(e.pointerId); $('stick').style.cssText = `left:${e.clientX - 60}px;top:${e.clientY - 60}px;bottom:auto`; }
+  if (e.clientX >= W * .55) peek = [e.pointerId, e.clientX, e.clientY]; else if (joy.on === null) { joy.on = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; cv.setPointerCapture(e.pointerId); $('stick').style.cssText = `left:${e.clientX - 60}px;top:${e.clientY - 60}px;bottom:auto`; }
 });
+let peek = null;
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !calm) { cam.lx = -(e.clientX / W - .5) * .26; cam.ly = (e.clientY / H - .5) * .12; } else if (peek && e.pointerId === peek[0]) { cam.lx = clamp((peek[1] - e.clientX) / W * 1.3, -.42, .42); cam.ly = clamp((e.clientY - peek[2]) / H * .6, -.16, .2); } });
+for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (peek && e.pointerId === peek[0]) { peek = null; cam.lx = cam.ly = 0; } });
 cv.addEventListener('pointermove', e => { if (e.pointerId !== joy.on) return; const x = e.clientX - joy.ox, y = e.clientY - joy.oy, d = Math.hypot(x, y), k = Math.min(1, 46 / (d || 1)); joy.x = d < 9 ? 0 : x * k / 46; joy.y = d < 9 ? 0 : y * k / 46; $('stick').firstChild.style.transform = `translate(${x * k}px,${y * k}px)`; });
 const joyEnd = e => { if (e.pointerId === joy.on) { joy.on = null; joy.x = joy.y = 0; $('stick').style.cssText = ''; $('stick').firstChild.style.transform = ''; } };
 cv.addEventListener('pointerup', joyEnd); cv.addEventListener('pointercancel', joyEnd);
@@ -73,7 +76,7 @@ function cover(f, msg = '絵の具を といています') { $('cover').firstEle
 function enter(id, title) {
   if (mode === 'load') return;
   cover(() => {
-    scene = null; const done = id === 'home' || sv.cleared.includes(id); scene = buildLand(id, done);
+    scene = null; const done = id === 'home' || sv.cleared.includes(id); scene = buildLand(id, done); World.build(scene);
     foes = []; shots = []; marks = []; parts = []; nums = []; reveals = []; waves = []; treasure = boss = null; bossOut = done; stopT = 0; hitstop = 0;
     Object.assign(h, { x: id === 'home' ? 1130 : 150, y: id === 'home' ? 690 : pathY(150), dx: 1, dy: 0, flip: 1, hp: maxHp(), atk: 0, roll: 0, inv: 0, hurt: 0, moving: false, back: false });
     if (!done) { scene.L.foes.forEach(([x, y, k]) => spawn(k, x, y)); paintAt(h.x + 40, h.y, 230); }
@@ -147,15 +150,16 @@ function chat() {
   talk(STORY[sv.cleared.includes(id) ? id + 'C' : id]);
 }
 const PAINTS = ['#4db6c4', '#f7b84b', '#ef6f7d', '#8b77d8'];
+const wake = () => { if (!cam.hard && cam.show > 0) cam.show = .001; };
 function swing() {
-  if (h.roll > 0) return; h.combo = h.cool > 0 ? (h.combo + 1) % 3 : 0; h.atkLen = h.combo === 2 ? .36 : .26; h.atk = h.atkLen; h.cool = .6; h.done = new Set(); h.painted = false; h.paint = PAINTS[(Math.random() * 4) | 0]; Sound.fx('swing');
+  wake();  if (h.roll > 0) return; h.combo = h.cool > 0 ? (h.combo + 1) % 3 : 0; h.atkLen = h.combo === 2 ? .36 : .26; h.atk = h.atkLen; h.cool = .6; h.done = new Set(); h.painted = false; h.paint = PAINTS[(Math.random() * 4) | 0]; Sound.fx('swing');
   let b = null, bd = 190; for (const e of foes) if (e.hp > 0) { const d = foeDist(e, h.x, h.y) - e.rad * .6; if (d < bd) { bd = d; b = e; } }
   if (b) { const a = Math.atan2(b.y - h.y, b.x - h.x); h.dx = Math.cos(a); h.dy = Math.sin(a); if (Math.abs(h.dx) > .15) h.flip = Math.sign(h.dx); h.back = h.dy < -.75; }
 }
-function roll() { if (mode !== 'play' || talking || h.roll > 0 || h.rcd > 0) return; h.roll = .36; h.rcd = .5; h.atk = 0; const m = move(); if (m[0] || m[1]) { const d = Math.hypot(...m); h.dx = m[0] / d; h.dy = m[1] / d; } Sound.fx('swing'); }
+function roll() { if (mode !== 'play' || talking || h.roll > 0 || h.rcd > 0) return; wake(); h.roll = .36; h.rcd = .5; h.atk = 0; const m = move(); if (m[0] || m[1]) { const d = Math.hypot(...m); h.dx = m[0] / d; h.dy = m[1] / d; } Sound.fx('swing'); }
 function cycle() { if (sv.skills.length < 2) return; sv.skill = sv.skills[(sv.skills.indexOf(sv.skill) + 1) % sv.skills.length]; banner(SKILLS[sv.skill], SKILL_NOTE[sv.skill]); Sound.fx('ui'); save(); ui(); }
 function skill() {
-  if (mode !== 'play' || talking || h.ink < 50 || h.roll > 0) return; h.ink -= 50; Sound.fx('skill'); h.inv = Math.max(h.inv, .5); const k = sv.skill;
+  if (mode !== 'play' || talking || h.ink < 50 || h.roll > 0) return; wake(); h.ink -= 50; Sound.fx('skill'); h.inv = Math.max(h.inv, .5); const k = sv.skill;
   if (k === 'ring') { waves.push({ x: h.x, y: h.y, r: 10, max: 190, seen: new Set() }); paintAt(h.x, h.y, 210); }
   if (k === 'tea') { const v = Math.round(maxHp() * .45); h.hp = Math.min(maxHp(), h.hp + v); nums.push({ x: h.x, y: h.y - 100, s: '+' + v, t: 1, c: '#c9f59b' }); burst(h.x, h.y - 40, 30); }
   if (k === 'moon') for (const o of [-.22, 0, .22]) { const a = Math.atan2(h.dy, h.dx) + o; shots.push({ x: h.x, y: h.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 420, t: .9, mine: true, seen: new Set() }); }
@@ -163,14 +167,12 @@ function skill() {
 }
 function burst(x, y, n, k = 1) { for (let i = 0; i < n && parts.length < 420; i++) { const a = Math.random() * TAU, v = (50 + Math.random() * 190) * k; parts.push({ kind: 'dab', x, y, z: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .7 - 70, t: .5 + Math.random() * .7, s: 2 + Math.random() * 5, c: ['#4db6c4', '#f7b84b', '#ef6f7d', '#8b77d8', '#a9d86a', '#fff3d0'][i % 6] }); } }
 // 色をぬりもどす
-function paintAt(x, y, max, spd = 380) { if (scene.farF && reveals.length < 26) reveals.push({ x, y, r: max * .15, max, spd, end: 14, p: Array.from({ length: 18 }, () => .86 + Math.random() * .28) }); }
+function paintAt(x, y, max, spd = 380) { if (scene.dim && reveals.length < 26) reveals.push({ x, y, r: max * .15, max, spd, end: 14, p: Array.from({ length: 18 }, () => .86 + Math.random() * .28) }); }
 function runReveals(dt) {
-  const g = scene.ng;
+  const g = scene.mg; scene.maskDirty = true;
   for (const v of reveals) {
     if (v.r < v.max) v.r += v.spd * dt * (v.max > 1000 ? 1.8 : 1); else { v.end--; v.r += 100 * dt; }
-    g.save(); g.setTransform(PS, 0, 0, PS, 0, 0); g.beginPath(); smooth(g, v.p.map((d, i) => [v.x + Math.cos(i * TAU / 18) * v.r * d, v.y + Math.sin(i * TAU / 18) * v.r * d * .66])); g.clip(); g.globalAlpha = v.r < v.max ? .3 : .12;
-    const x0 = clamp(v.x - v.r * 1.2, 0, LW), x1 = clamp(v.x + v.r * 1.2, 0, LW), y0 = clamp(v.y - v.r * .8, 0, LH), y1 = clamp(v.y + v.r * .8, 0, LH), w = x1 - x0, q = y1 - y0;
-    if (w > 1 && q > 1) g.drawImage(scene.color, x0 * PS, y0 * PS, w * PS, q * PS, x0, y0, w, q); g.restore();
+    g.globalAlpha = v.r < v.max ? .3 : .12; g.beginPath(); smooth(g, v.p.map((d, i) => [v.x + Math.cos(i * TAU / 18) * v.r * d, v.y + Math.sin(i * TAU / 18) * v.r * d * .66])); g.fill();
     for (const p of scene.props) if (!p.lit && Math.hypot(p.x - v.x, (p.y - v.y) * 1.4) < v.r + (p.rad || 40) * .5) p.lit = true;
   }
   reveals = reveals.filter(v => v.end > 0);
@@ -188,7 +190,7 @@ function update(dt) {
   if (talking) { if (talking.n < talking.s.length) { const p = talking.n | 0; talking.n += dt * 34; if ((talking.n | 0) > p) { $('say').textContent = talking.s.slice(0, talking.n | 0); if ((talking.n | 0) % 3 === 0) Sound.fx('talk'); } } }
   if (reveals.length) runReveals(dt);
   for (const p of scene.props) if (p.lit && p.col < 1) p.col = Math.min(1, p.col + dt * 1.8);
-  const goal = scene.farF ? (sv.cleared.includes(scene.id) || treasure ? 1 : (total - left) / total * .55) : 1; scene.hue += (goal - scene.hue) * Math.min(1, dt * 1.6);
+  const goal = scene.dim ? (sv.cleared.includes(scene.id) || treasure ? 1 : (total - left) / total * .55) : 1; scene.hue += (goal - scene.hue) * Math.min(1, dt * 1.6);
   updateParts(dt); shake = Math.max(0, shake - dt * 26);
   if (mode !== 'play' || talking) { h.moving = false; camera(dt * 4, dt); return; }
   if (hitstop > 0) { hitstop -= dt; return; }
@@ -198,7 +200,7 @@ function update(dt) {
   if (h.roll > 0) { h.roll -= dt; h.x += h.dx * 430 * dt; h.y += h.dy * 330 * dt; }
   else if (h.atk > 0) {
     h.atk -= dt; const p = 1 - h.atk / h.atkLen; h.x += h.dx * 70 * dt; h.y += h.dy * 50 * dt;
-    if (p > .22 && !h.painted) { h.painted = true; if (scene.farF) paintAt(h.x + h.dx * 62, h.y + h.dy * 44, 78, 500); }
+    if (p > .22 && !h.painted) { h.painted = true; if (scene.dim) paintAt(h.x + h.dx * 62, h.y + h.dy * 44, 78, 500); }
     if (p > .2 && p < .85) for (const e of foes) if (e.hp > 0 && !h.done.has(e) && (e.z || 0) < 90) { const d = foeDist(e, h.x, h.y); if (d < 92 + e.rad * .8 + (h.combo === 2 ? 18 : 0) && ((e.x - h.x) * h.dx + (e.y - h.y) * h.dy > -e.rad * .7)) { h.done.add(e); hitFoe(e, power() * (h.combo === 2 ? 1.7 : 1), h.x, h.y, h.combo === 2 ? 380 : 190); } }
     if (h.atk <= 0 && h.buf > 0) { h.buf = 0; swing(); }
   } else if (h.moving) { h.x += mx * 205 * dt; h.y += my * 160 * dt; const d = Math.hypot(mx, my); h.dx = mx / d; h.dy = my / d; if (Math.abs(mx) > .15) h.flip = Math.sign(mx); h.back = my < -.4 && Math.abs(mx) < .75; h.step += dt * 12; }
@@ -256,60 +258,48 @@ function camera(k, dt = 0) {
   // 土地に入った時と色がもどった時は、景色をひと目見わたす
   if (cam.show > 0) { cam.show -= dt; if (!cam.hard && dt && (joy.x || joy.y || keys.l || keys.r || keys.u || keys.d)) cam.show = 0; if (cam.show <= 0) { cam.hard = false; cam.ease = 1.5; } }
   if (cam.ease > 0) { cam.ease -= dt; k *= .5; }
-  const see = cam.show > 0;
-  const tx = clamp((mode === 'title' ? 1130 + (calm ? 0 : Math.sin(T * .12) * 160) : see ? 1150 : h.x + h.dx * 40) - VW / 2, 0, LW - VW), ty = VH > LH ? (LH - VH) / 2 : clamp((mode === 'title' ? 300 : see ? 300 : h.y - 20) - VH * (see || mode === 'title' ? .5 : .7), -70, LH - VH); k = Math.min(1, k); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+  const see = cam.show > 0, base = 900 * VH / 690, half = VW * .4, t = { x: clamp(h.x + h.dx * 40, half, LW - half), y: clamp(h.y - 10, 540, 880), d: base, e: .385, yaw: clamp((h.x - LW / 2) / LW, -.5, .5) * -.16, up: .177 };
+  if (boss) t.d *= 1.1;
+  if (mode === 'title') Object.assign(t, { x: 1130, y: 590, d: base * 1.12, e: .23, yaw: calm ? .1 : Math.sin(T * .16) * .3, up: .25 });
+  else if (see) Object.assign(t, { x: 1150, y: 590, d: base * 1.08, e: .2, yaw: Math.max(-.26, .26 - cam.show * .17), up: .22 });
+  if (dt === 0 && k >= 1) k = 1; World.look(t, k, dt); const l = World.view.look; l.x += (cam.lx - l.x) * .09; l.y += (cam.ly - l.y) * .09;
 }
 
 // ---- 描画 ----
+// 3Dの舞台は World が、その上の文字・光・しぶきはこの2D画面が受けもつ
 const [glowC] = (() => { const [c, g] = mk(128, 128, 1); const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,205,120,.75)'); q.addColorStop(.4, 'rgba(255,170,80,.25)'); q.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return [c]; })();
-function light(g, x, y, r, al) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = al * (.88 + Math.sin(T * 3 + x) * .12); g.drawImage(glowC, x - r, y - r, r * 2, r * 2); g.restore(); }
-function drawProp(g, p) {
-  const s = p.s, x = p.x - s.ax, y = p.y - s.ay; if (x > cam.x + VW || x + s.w < cam.x || y > cam.y + VH || y + s.h < cam.y) return;
-  const hid = h.y < p.y - 4 && p.y - h.y < s.h * .75 && Math.abs(h.x - p.x) < s.w * .36 && mode !== 'title'; p.al = lerp(p.al ?? 1, hid ? .4 : 1, .12);
-  if (p.f && p.col < 1) { g.globalAlpha = p.al; g.drawImage(p.f, x, y, s.w, s.h); } if (p.col > 0) { g.globalAlpha = p.al * p.col; g.drawImage(s.c, x, y, s.w, s.h); } g.globalAlpha = 1;
-  if (s.spin) { g.save(); g.translate(p.x, p.y + s.spin.y); g.rotate(T * .5 * p.col + p.x); s.spin.f ??= faded(s.spin.c.c, .35); g.globalAlpha = p.al; g.drawImage(p.col > .5 ? s.spin.c.c : s.spin.f, -105, -105, 210, 210); g.restore(); }
-  if (p.col > .3) { if (p.tag === 'lamp') light(g, p.x + 36, p.y - 100, 90, p.col); if (p.tag === 'glow' && scene.id === 'home') for (const [a, b] of [[-278, -258], [-198, -228], [-138, -302], [162, -298], [217, -232], [287, -288], [-62, -182], [56, -212]]) light(g, p.x + a, p.y + b, 62, .9); if (p.tag === 'moon') light(g, p.x - 60, p.y - 240, 330, .42 * p.col); if (p.tag === 'pot') { light(g, p.x - 46, p.y - 186, 60, p.col); light(g, p.x + 42, p.y - 180, 60, p.col); } }
-  if (p.tag === 'pot') { // 注ぎ口から落ちつづけるお茶
-    const c = p.col > .5 ? ['#7c3430', '#c9702f', '#ffc56c'] : ['#8c827c', '#bdb2a2', '#e6dcc8'], X = p.x - 312, Y = p.y - 272, E = 688;
-    for (const [i, w] of [[0, 22], [1, 17], [2, 5]]) { g.strokeStyle = c[i]; g.lineWidth = w; g.beginPath(); g.moveTo(X + 10, Y); g.quadraticCurveTo(X - 14, Y + 20, X - 12 + (i === 2 ? -3 : 0), Y + 110); g.lineTo(X - 10, E); g.stroke(); }
-    g.fillStyle = '#ffe6ae'; for (let i = 0; i < 9; i++) { const k = (T * 1.3 + i / 9) % 1; g.globalAlpha = .7; g.fillRect(X - 17 + (i * 7) % 13, Y + 60 + k * (E - Y - 70), 2.2, 24); } for (let i = 0; i < 4; i++) { const k = (T * .8 + i / 4) % 1; g.globalAlpha = 1 - k; g.strokeStyle = '#ffe6ae'; g.lineWidth = 2; g.beginPath(); g.ellipse(X - 10, E, 12 + k * 60, 4 + k * 18, 0, 0, TAU); g.stroke(); } g.globalAlpha = 1;
-  }
-}
+const BOX = { blot: [120, 120, 60, 100], moth: [150, 130, 75, 112], nib: [150, 100, 75, 82] }, BIG = [440, 400, 220, 325];
 function drawSwoosh(g) {
-  if (h.atk <= 0) return; const p = 1 - h.atk / h.atkLen, e = 1 - (1 - p) ** 3, a = Math.atan2(h.dy * .8, h.dx), s = h.combo % 2 ? -1 : 1, R = h.combo === 2 ? 88 : 72;
-  g.save(); g.translate(h.x, h.y - 28); g.scale(1, .82); g.globalAlpha = Math.min(1, (1 - p) * 2.4);
-  for (let i = 0; i < 9; i++) { const st = a - s * 2.1 + s * i * .03, en = a - s * 2.1 + s * e * (3.9 - i * .1); g.strokeStyle = i === 1 ? '#fffbe6' : i > 6 ? INK : h.paint; g.lineWidth = i === 0 ? 13 : 3.5; g.globalAlpha = Math.min(1, (1 - p) * 2.4) * (i ? .8 : .55); g.beginPath(); g.arc(0, 0, R - 14 + i * 4, st + (en - st) * Math.max(0, p * 1.3 - .3), en, s < 0); g.stroke(); }
-  g.restore();
+  const p = 1 - h.atk / h.atkLen, e = 1 - (1 - p) ** 3, a = Math.atan2(h.dy * .8, h.dx), s = h.combo % 2 ? -1 : 1, R = h.combo === 2 ? 88 : 72;
+  g.scale(1, .82);
+  for (let i = 0; i < 9; i++) { const st = a - s * 2.1 + s * i * .03, en = a - s * 2.1 + s * e * (3.9 - i * .1); g.strokeStyle = i === 1 ? '#fffbe6' : i > 6 ? INK : h.paint; g.lineWidth = i === 0 ? 13 : 3.5; g.globalAlpha = Math.min(1, (1 - p) * 2.4) * (i ? .9 : .6); g.beginPath(); g.arc(0, 0, R - 14 + i * 4, st + (en - st) * Math.max(0, p * 1.3 - .3), en, s < 0); g.stroke(); }
 }
-function draw() {
-  const g = cx; g.setTransform(SC, 0, 0, SC, 0, 0); g.lineCap = g.lineJoin = 'round';
-  const sx = (Math.random() - .5) * shake, sy = (Math.random() - .5) * shake, L = scene.L;
-  const fx = -cam.x * (1700 - VW) / (LW - VW), fy = -(cam.y + 70) * .6 - 10; g.fillStyle = L.ground[2]; g.fillRect(0, 0, VW, VH);
-  g.drawImage(scene.far, fx, fy, 1700, 600); if (scene.farF && scene.hue < .99) { g.globalAlpha = 1 - scene.hue; g.drawImage(scene.farF, fx, fy, 1700, 600); g.globalAlpha = 1; }
-  g.translate(-cam.x + sx, -cam.y + sy);
-  const y0 = Math.max(0, cam.y), y1 = Math.min(LH, cam.y + VH); g.drawImage(scene.now, cam.x * PS, y0 * PS, VW * PS, (y1 - y0) * PS, cam.x, y0, VW, y1 - y0);
-  // 予兆
-  for (const m of marks) { const k = 1 - m.t / m.T; g.fillStyle = 'rgba(70,35,110,.3)'; g.strokeStyle = 'rgba(255,246,223,.9)'; g.lineWidth = 3; g.beginPath(); g.ellipse(m.x, m.y, m.r, m.r * .6, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = 'rgba(70,35,110,.45)'; g.beginPath(); g.ellipse(m.x, m.y, m.r * k, m.r * .6 * k, 0, 0, TAU); g.fill(); }
-  if (boss && boss.st === 'tell' && boss.act === 'dash') { g.save(); g.translate(boss.x, boss.y); g.strokeStyle = 'rgba(255,110,90,.45)'; g.lineWidth = 64; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(boss.a) * 400, Math.sin(boss.a) * 300); g.stroke(); g.restore(); }
-  for (const w of waves) for (let i = 0; i < 5; i++) { g.strokeStyle = [...PAINTS, '#fffbe6'][i]; g.globalAlpha = 1 - w.r / w.max * .8; g.lineWidth = 9; g.beginPath(); g.ellipse(w.x, w.y, Math.max(1, w.r - i * 9), Math.max(1, w.r - i * 9) * .68, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; }
-  // 奥から手前へ
-  const list = scene.props.map(p => [p.y, () => drawProp(g, p)]);
-  const at = (o, f, fl = 1) => list.push([o.y, () => { g.save(); g.translate(o.x, o.y); g.scale(fl, 1); f(); g.restore(); }]);
-  for (const e of foes) if (e.x > cam.x - 200 && e.x < cam.x + VW + 200) at(e, () => { if (stopT > 0) g.globalAlpha = .75; if (e.boss) g.scale(1.08, 1.08); drawFoe(g, e, stopT > 0 ? 0 : T); }, e.flip);
-  if (mode !== 'title') { at(h, () => { if (h.inv > 0 && h.roll <= 0 && Math.sin(T * 40) > .3) g.globalAlpha = .45; if (h.hp <= 0) { g.translate(0, -8); g.rotate(-1.5); } drawHero(g, h, T); }, h.flip); list.push([h.y + 1, () => drawSwoosh(g)]); }
-  const np = mode !== 'title' && NPCS[scene.id]; if (np) at({ x: np[1], y: np[2] }, () => drawNpc(g, np[0], T), np[1] < h.x ? 1 : -1);
-  if (treasure) at(treasure, () => { const k = Math.min(1, treasure.t), b = Math.abs(Math.sin(T * 2)) * 8; g.scale(k, k); shadow(g, 18); light(g, 0, -30, 100, 1); g.save(); g.rotate(T * .4); for (let i = 0; i < 8; i++) { g.rotate(TAU / 8); g.fillStyle = 'rgba(255,240,170,.28)'; g.beginPath(); g.moveTo(0, -30); g.lineTo(-9, -100); g.lineTo(9, -100); g.fill(); } g.restore(); star(g, 0, -34 - b, 22, '#ffe07a'); star(g, 0, -34 - b, 10, '#fff8d0'); });
-  for (const p of parts) if (p.kind === 'heal') at(p, () => { if (p.t < 2 && Math.sin(T * 20) > 0) return; shadow(g, 9); const b = Math.sin(T * 4) * 3; inked(g, oval(0, -14 + b, 9, 9), '#ff7f6b', '#c43d52'); dab(g, -3, -17 + b, 2.6, 2, 0, '#fff'); inked(g, shape([[0, -23 + b], [6, -32 + b], [14, -30 + b], [7, -23 + b]]), '#a9d86a', '#4d9a5a', 1.6); });
-  list.sort((a, b) => a[0] - b[0]); for (const l of list) l[1]();
-  for (const s of shots) { g.save(); g.translate(s.x, s.y - 26); if (s.mine) { g.rotate(Math.atan2(s.vy, s.vx)); light(g, 0, 0, 60, 1); inked(g, q => { q.arc(0, 0, 28, -1.4, 1.4); q.quadraticCurveTo(16, 0, 5, -27.6); q.closePath(); }, '#fff0a8', '#f0b34e'); } else { g.fillStyle = 'rgba(40,22,75,.25)'; g.beginPath(); g.ellipse(0, 26, 10, 4, 0, 0, TAU); g.fill(); inked(g, shape([[-11, 0], [-3, -11], [10, -6], [11, 6], [0, 11]]), '#7a5cc0', '#3d2b74'); dab(g, -3, -4, 3.4, 2.2, -.6, '#e0d2ff'); } g.restore(); }
-  for (const p of parts) if (p.kind === 'dab') dab(g, p.x, p.y, p.s, p.s * .66, p.vx * .02, p.c, Math.min(1, p.t * 2.5));
-  // 話しかけられるしるし
-  if (mode === 'play' && !talking) { const n = near(), o = np && [np[1], np[2] - 122], s = scene.id === 'home' && sv.items.length && [1850, 582]; for (const [q, k] of [[o, 'npc'], [s, 'sign']]) if (q && (n === k || k === 'sign' || !sv.seen[scene.id])) { const b = Math.sin(T * 4) * 4; inked(g, shape([[q[0] - 20, q[1] - 15 + b], [q[0] + 20, q[1] - 15 + b], [q[0] + 22, q[1] + 8 + b], [q[0] + 5, q[1] + 11 + b], [q[0], q[1] + 21 + b], [q[0] - 5, q[1] + 11 + b], [q[0] - 22, q[1] + 8 + b]]), n === k ? '#f7cf5c' : '#fff6df', null); for (const i of [-8, 0, 8]) dab(g, q[0] + i, q[1] - 2 + b, 2.4, 2.4, 0, INK); } }
-  g.textAlign = 'center'; g.lineJoin = 'round'; for (const n of nums) { g.font = `700 ${typeof n.s === 'number' ? 26 : 23}px "Kaisei Decol",serif`; g.globalAlpha = Math.min(1, n.t * 3); g.lineWidth = 6; g.strokeStyle = INK; g.strokeText(n.s, n.x, n.y); g.fillStyle = n.c; g.fillText(n.s, n.x, n.y); } g.globalAlpha = 1;
+function stage() {
+  const { actor, decal } = World; World.begin();
+  for (const p of scene.props) { const hid = mode !== 'title' && !cam.hard && h.y < p.y - 4 && p.y - h.y < (p.rad ? 230 : 120) && Math.abs(h.x - p.x) < p.s.w * .36; p.al = lerp(p.al ?? 1, hid ? .4 : 1, .14); }
+  for (const m of marks) { const k = clamp(1 - m.t / m.T, 0, 1); decal('disc', m.x, m.y, m.r, m.r * .6, '#46236e', .32); decal('disc', m.x, m.y, m.r * k, m.r * .6 * k, '#46236e', .4); decal(8, m.x, m.y, m.r, m.r * .6, '#fff6df', .95); if (m.rain) decal('blob', m.x, m.y, 26, 16); }
+  if (boss && boss.st === 'tell' && boss.act === 'dash') { const c = Math.cos(boss.a) * 200, q = Math.sin(boss.a) * 150; decal('bar', boss.x + c, boss.y + q, Math.hypot(c, q * World.ZS), 34, '#ff6e5a', .42, -Math.atan2(q * World.ZS, c)); }
+  for (const w of waves) for (let i = 0; i < 5; i++) { const r = Math.max(1, w.r - i * 11); decal(12, w.x, w.y, r, r * .68, [...PAINTS, '#fffbe6'][i], 1 - w.r / w.max * .8, 0, 8); }
+  if (mode === 'title') return;
+  for (const e of foes) if (Math.abs(e.x - World.view.x) < VW * 1.1) { const b = e.boss ? BIG : BOX[e.kind]; decal('blob', e.x, e.y, e.rad * (e.boss ? 1.5 : 1.2), e.rad * .55, '#ffffff', 1 / (1 + (e.z || 0) / 160)); actor(e.id, ...b, e.x, e.y, e.z || 0, e.flip, g => drawFoe(g, { ...e, z: 0 }, stopT > 0 ? 0 : T), { al: stopT > 0 ? .8 : 1, k: e.boss ? 1.12 : 1.06, res: e.boss ? 1.5 : 2 }); }
+  decal('blob', h.x, h.y, 27, 13); const blink = h.inv > 0 && h.roll <= 0 && Math.sin(T * 40) > .3;
+  actor('hero', 260, 230, 130, 180, h.x, h.y, 0, h.flip, g => { if (h.hp <= 0) { g.translate(0, -8); g.rotate(-1.5); } drawHero(g, h, T); }, { al: blink ? .45 : 1, res: 2.4, k: 1.06 });
+  if (h.atk > 0) actor('swoosh', 240, 200, 120, 100, h.x, h.y, 30, 1, drawSwoosh, { front: 26, noShadow: true });
+  const n = NPCS[scene.id]; if (n) { decal('blob', n[1], n[2], 32, 14); actor('npc', 200, 180, 100, 160, n[1], n[2], 0, n[1] < h.x ? 1 : -1, g => drawNpc(g, n[0], T), { k: 1.06 }); }
+  if (treasure) { decal('blob', treasure.x, treasure.y, 24, 11); actor('star', 230, 200, 115, 140, treasure.x, treasure.y, 8, 1, g => { const k = Math.min(1, treasure.t), b = Math.abs(Math.sin(T * 2)) * 8; g.scale(k, k); g.drawImage(glowC, -90, -124, 180, 180); g.save(); g.translate(0, -34); g.rotate(T * .4); for (let i = 0; i < 8; i++) { g.rotate(TAU / 8); g.fillStyle = 'rgba(255,236,150,.5)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-9, -78); g.lineTo(9, -78); g.fill(); } g.restore(); star(g, 0, -34 - b, 24, '#ffd45a'); star(g, 0, -34 - b, 11, '#fff8d0'); }, { noShadow: true }); }
+  parts.forEach(p => { if (p.kind !== 'heal' || (p.t < 2 && Math.sin(T * 20) > 0)) return; p.id ??= 'h' + ++uid; decal('blob', p.x, p.y, 13, 6); actor(p.id, 50, 50, 25, 42, p.x, p.y, 6 + Math.sin(T * 4) * 4, 1, g => { inked(g, oval(0, -10, 9, 9), '#ff7f6b', '#c43d52'); dab(g, -3, -13, 2.6, 2, 0, '#fff'); inked(g, shape([[0, -19], [6, -28], [14, -26], [7, -19]]), '#a9d86a', '#4d9a5a', 1.6); }, { still: true, k: 1.2 }); });
+  for (const s of shots) { s.id ??= 's' + ++uid; decal('blob', s.x, s.y, 14, 7); if (s.mine) actor(s.id, 100, 100, 50, 50, s.x, s.y, 34, 1, g => { g.drawImage(glowC, -50, -50, 100, 100); inked(g, q => { q.arc(0, 0, 28, -1.4, 1.4); q.quadraticCurveTo(16, 0, 5, -27.6); q.closePath(); }, '#fff0a8', '#f0b34e'); }, { still: true, noShadow: true, rot: -Math.atan2(s.vy, s.vx) }); else actor(s.id, 36, 36, 18, 18, s.x, s.y, 26, 1, g => { inked(g, shape([[-11, 0], [-3, -11], [10, -6], [11, 6], [0, 11]]), '#7a5cc0', '#3d2b74'); dab(g, -3, -4, 3.4, 2.2, -.6, '#e0d2ff'); }, { still: true, k: 1.15 }); }
+}
+function draw(dt) {
+  stage(); World.render(dt);
+  const g = cx, L = scene.L, at = World.proj; g.setTransform(SC, 0, 0, SC, 0, 0); g.clearRect(0, 0, VW, VH); g.lineCap = g.lineJoin = 'round';
+  for (const p of parts) if (p.kind === 'dab') { p.z0 ??= p.y; const [x, y, s] = at(p.x, p.z0, (p.z0 - p.y) * 1.1 + 22); if (s) dab(g, x, y, p.s * s, p.s * .66 * s, p.vx * .02, p.c, Math.min(1, p.t * 2.5)); }
+  if (mode === 'play' && !talking && !(cam.show > 0)) { const np = NPCS[scene.id], n = near(), o = np && [np[1], np[2], 128], s = scene.id === 'home' && sv.items.length && [1850, 680, 118]; for (const [q, k] of [[o, 'npc'], [s, 'sign']]) if (q) { const [x, y0, z] = at(...q); if (!z) continue; const y = y0 + Math.sin(T * 4) * 4; inked(g, shape([[x - 20, y - 15], [x + 20, y - 15], [x + 22, y + 8], [x + 5, y + 11], [x, y + 21], [x - 5, y + 11], [x - 22, y + 8]]), n === k ? '#f7cf5c' : '#fff6df', null); for (const i of [-8, 0, 8]) dab(g, x + i, y - 2, 2.4, 2.4, 0, INK); } }
+  g.textAlign = 'center'; for (const n of nums) { n.y0 ??= n.y + 60; const [x, y, s] = at(n.x, n.y0, n.y0 - n.y + 14); if (!s) continue; g.font = `700 ${typeof n.s === 'number' ? 27 : 23}px "Kaisei Decol",serif`; g.globalAlpha = clamp(n.t * 3, 0, 1); g.lineWidth = 6; g.strokeStyle = INK; g.strokeText(n.s, x, y); g.fillStyle = n.c; g.fillText(n.s, x, y); } g.globalAlpha = 1;
   // 光と空気
-  g.setTransform(SC, 0, 0, SC, 0, 0); let q = g.createLinearGradient(0, 0, VW * .7, VH); q.addColorStop(0, L.tint[0]); q.addColorStop(.55, 'rgba(255,255,255,0)'); q.addColorStop(1, L.tint[1]); g.fillStyle = q; g.fillRect(0, 0, VW, VH);
-  g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = L.mote; for (let i = 0; i < 4 && !L.stars; i++) { const x = VW * (.1 + i * .22) - cam.x * .08 + Math.sin(T * .3 + i) * 18; g.globalAlpha = (.035 + .02 * Math.sin(T * .6 + i * 2)) * scene.hue; g.beginPath(); g.moveTo(x, -10); g.lineTo(x + 70 + i * 12, -10); g.lineTo(x - 130, VH); g.lineTo(x - 260, VH); g.fill(); }
-  g.restore(); g.fillStyle = L.mote; for (const m of motes) { const x = ((m.x + T * 9 * m.s - cam.x * .5) % VW + VW) % VW, y = ((m.y - T * 7 * m.s + Math.sin(T + m.p) * 14 - cam.y * .5) % VH + VH) % VH; g.globalAlpha = (.35 + .4 * Math.sin(T * 1.7 + m.p)) * (.3 + .7 * scene.hue); if (g.globalAlpha > 0) { g.beginPath(); g.ellipse(x, y, m.s, m.s * (L.white ? .55 : 1), T + m.p, 0, TAU); g.fill(); } } g.globalAlpha = 1;
+  let q = g.createLinearGradient(0, 0, VW * .7, VH); q.addColorStop(0, L.tint[0]); q.addColorStop(.55, 'rgba(255,255,255,0)'); q.addColorStop(1, L.tint[1]); g.fillStyle = q; g.fillRect(0, 0, VW, VH);
+  const ox = World.view.x; g.fillStyle = L.mote; for (let i = 0; i < 4 && !L.stars; i++) { const x = VW * (.1 + i * .22) - (ox - 1200) * .08 + Math.sin(T * .3 + i) * 18; g.globalAlpha = (.05 + .025 * Math.sin(T * .6 + i * 2)) * scene.hue; g.beginPath(); g.moveTo(x, -10); g.lineTo(x + 70 + i * 12, -10); g.lineTo(x - 130, VH); g.lineTo(x - 260, VH); g.fill(); }
+  for (const m of motes) { const k = .5 + m.s * .4, x = ((m.x + T * 9 * m.s - ox * k) % VW + VW) % VW, y = ((m.y - T * 7 * m.s + Math.sin(T + m.p) * 14) % VH + VH) % VH; g.globalAlpha = Math.max(0, (.35 + .4 * Math.sin(T * 1.7 + m.p)) * (.3 + .7 * scene.hue)); g.beginPath(); g.ellipse(x, y, m.s, m.s * (L.white ? .55 : 1), T + m.p, 0, TAU); g.fill(); } g.globalAlpha = 1;
   if (stopT > 0) { g.fillStyle = 'rgba(255,220,140,.14)'; g.fillRect(0, 0, VW, VH); }
 }
 
@@ -364,9 +354,10 @@ function ui() {
   if (play && scene) { const c = sv.cleared.includes(scene.id); $('goal').textContent = scene.id === 'home' ? (sv.items.length ? '' : 'ランタに 話しかけよう') : c ? '' : treasure ? '光るものを ひろおう' : boss ? '' : left > 0 ? `のこりの しみ ${left}` : ''; $('skillKey').textContent = `K　${SKILLS[sv.skill]}`; $('bSkill').textContent = SKILLS[sv.skill]; hudTick(); }
 }
 let hudS = ''; function hudTick() { const n = near(), k = [sv.lv, h.hp, h.ink, boss && boss.hp, n, sv.skill].join(); if (k === hudS) return; hudS = k; $('lv').textContent = sv.lv; $('hp').style.width = Math.max(0, h.hp / maxHp() * 100) + '%'; $('ink').style.width = h.ink + '%'; if (boss) $('bossHp').style.width = Math.max(0, boss.hp / boss.max * 100) + '%'; $('bAtk').textContent = n === 'npc' ? 'はなす' : n === 'sign' ? '地図' : 'ぬる'; $('bSkill').disabled = $('skillKey').disabled = h.ink < 50; }
-let last = 0; function frame(t) { const dt = Math.min(.04, (t - last) / 1000 || 0); last = t; T += dt; if (mode === 'map' && mapC) drawMap(dt); else if (scene) { update(dt); if (scene) draw(); } requestAnimationFrame(frame); }
+let last = 0; function frame(t) { const dt = Math.min(.04, (t - last) / 1000 || 0); last = t; T += dt; if (mode === 'map' && mapC) drawMap(dt); else if (scene) { update(dt); if (scene) draw(dt); } requestAnimationFrame(frame); }
 
 $('new').onclick = () => { Sound.start(); sv = fresh(); save(); mode = 'play'; Object.assign(h, { x: 1130, y: 690, hp: maxHp(), ink: 0 }); ui(); Sound.play('home'); talk(STORY.open, () => banner('灯りの実の家', 'ランタに 話しかけてみよう')); };
 $('cont').onclick = () => { Sound.start(); sv = Object.assign(fresh(), load()); mode = 'play'; h.hp = maxHp(); ui(); Sound.play('home'); banner('灯りの実の家', 'おかえりなさい'); };
 const old = load(); if (old && old.items && old.items.length) { $('cont').hidden = false; $('title').querySelector('div').prepend($('cont')); } else $('cont').remove();
-resize(); mode = 'start'; enter('home', true); requestAnimationFrame(frame);
+try { World.init($('world')); resize(); mode = 'start'; enter('home', true); requestAnimationFrame(frame); }
+catch (e) { $('cover').firstElementChild.textContent = 'この端末では 3D表示（WebGL）が使えないようです'; console.error(e); }

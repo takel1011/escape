@@ -3,7 +3,7 @@
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:var(--ink);color:var(--ink);font:17px/1.7 "Kaisei Decol","Hiragino Mincho ProN","Yu Mincho",serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
-canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#view,canvas#world{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;font-weight:700;color:var(--ink);background:var(--paper);border:2.5px solid var(--ink);border-radius:22px 26px 20px 28px/26px 20px 28px 22px;min-height:44px;padding:4px 20px;cursor:pointer;box-shadow:0 4px 0 var(--ink);touch-action:manipulation}
 button:hover{background:#fff}button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}

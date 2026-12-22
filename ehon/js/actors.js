@@ -5,7 +5,7 @@ function inked(g, path, fill, shade, lw = 2.2) {
   g.beginPath(); path(g); g.strokeStyle = INK; g.lineWidth = lw; g.stroke();
 }
 const ln = (g, pts, lw, col) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); smooth(g, pts, false); g.stroke(); };
-const shadow = (g, w) => { g.fillStyle = 'rgba(40,22,75,.3)'; g.beginPath(); g.ellipse(2, 1, w, w * .3, 0, 0, TAU); g.fill(); };
+const shadow = () => { }; // 影は world.js が落とす
 const blinkAt = t => (t % 3.4) < .12;
 
 // 主人公: 垂れ帽子の色ぬり見習い
