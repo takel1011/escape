@@ -258,7 +258,7 @@ function camera(k, dt = 0) {
   // 土地に入った時と色がもどった時は、景色をひと目見わたす
   if (cam.show > 0) { cam.show -= dt; if (!cam.hard && dt && (joy.x || joy.y || keys.l || keys.r || keys.u || keys.d)) cam.show = 0; if (cam.show <= 0) { cam.hard = false; cam.ease = 1.5; } }
   if (cam.ease > 0) { cam.ease -= dt; k *= .5; }
-  const see = cam.show > 0, base = 900 * VH / 690, half = VW * .4, t = { x: clamp(h.x + h.dx * 40, half, LW - half), y: clamp(h.y - 10, 540, 880), d: base, e: .385, yaw: clamp((h.x - LW / 2) / LW, -.5, .5) * -.16, up: .177 };
+  const see = cam.show > 0, base = 820 * VH / 690, half = VW * .4, t = { x: clamp(h.x + h.dx * 40, half, LW - half), y: clamp(h.y - 10, 540, 880), d: base, e: .385, yaw: clamp((h.x - LW / 2) / LW, -.5, .5) * -.16, up: .177 };
   if (boss) t.d *= 1.1;
   if (mode === 'title') Object.assign(t, { x: 1130, y: 590, d: base * 1.12, e: .23, yaw: calm ? .1 : Math.sin(T * .16) * .3, up: .25 });
   else if (see) Object.assign(t, { x: 1150, y: 590, d: base * 1.08, e: .2, yaw: Math.max(-.26, .26 - cam.show * .17), up: .22 });
@@ -268,7 +268,7 @@ function camera(k, dt = 0) {
 // ---- 描画 ----
 // 3Dの舞台は World が、その上の文字・光・しぶきはこの2D画面が受けもつ
 const [glowC] = (() => { const [c, g] = mk(128, 128, 1); const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,205,120,.75)'); q.addColorStop(.4, 'rgba(255,170,80,.25)'); q.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return [c]; })();
-const BOX = { blot: [120, 120, 60, 100], moth: [150, 130, 75, 112], nib: [150, 100, 75, 82] }, BIG = [440, 400, 220, 325];
+const BOX = { blot: [120, 120, 60, 100], moth: [150, 130, 75, 112], nib: [160, 110, 85, 92] }, BIG = [460, 400, 230, 325];
 function drawSwoosh(g) {
   const p = 1 - h.atk / h.atkLen, e = 1 - (1 - p) ** 3, a = Math.atan2(h.dy * .8, h.dx), s = h.combo % 2 ? -1 : 1, R = h.combo === 2 ? 88 : 72;
   g.scale(1, .82);
@@ -281,11 +281,11 @@ function stage() {
   if (boss && boss.st === 'tell' && boss.act === 'dash') { const c = Math.cos(boss.a) * 200, q = Math.sin(boss.a) * 150; decal('bar', boss.x + c, boss.y + q, Math.hypot(c, q * World.ZS), 34, '#ff6e5a', .42, -Math.atan2(q * World.ZS, c)); }
   for (const w of waves) for (let i = 0; i < 5; i++) { const r = Math.max(1, w.r - i * 11); decal(12, w.x, w.y, r, r * .68, [...PAINTS, '#fffbe6'][i], 1 - w.r / w.max * .8, 0, 8); }
   if (mode === 'title') return;
-  for (const e of foes) if (Math.abs(e.x - World.view.x) < VW * 1.1) { const b = e.boss ? BIG : BOX[e.kind]; decal('blob', e.x, e.y, e.rad * (e.boss ? 1.5 : 1.2), e.rad * .55, '#ffffff', 1 / (1 + (e.z || 0) / 160)); actor(e.id, ...b, e.x, e.y, e.z || 0, e.flip, g => drawFoe(g, { ...e, z: 0 }, stopT > 0 ? 0 : T), { al: stopT > 0 ? .8 : 1, k: e.boss ? 1.12 : 1.06, res: e.boss ? 1.5 : 2 }); }
+  for (const e of foes) if (Math.abs(e.x - World.view.x) < VW * 1.1) { const b = e.boss ? BIG : BOX[e.kind]; decal('blob', e.x, e.y, e.rad * (e.boss ? 1.5 : 1.2), e.rad * .55, '#ffffff', 1 / (1 + (e.z || 0) / 160)); actor(e.id, ...b, e.x, e.y, e.z || 0, e.flip, g => drawFoe(g, { ...e, z: 0 }, stopT > 0 ? 0 : T), { al: stopT > 0 ? .8 : 1, k: e.boss ? 1.14 : 1.16, res: e.boss ? 1.8 : 2.6, slow: 1 }); }
   decal('blob', h.x, h.y, 27, 13); const blink = h.inv > 0 && h.roll <= 0 && Math.sin(T * 40) > .3;
-  actor('hero', 260, 230, 130, 180, h.x, h.y, 0, h.flip, g => { if (h.hp <= 0) { g.translate(0, -8); g.rotate(-1.5); } drawHero(g, h, T); }, { al: blink ? .45 : 1, res: 2.4, k: 1.06 });
+  actor('hero', 260, 230, 130, 180, h.x, h.y, 0, h.flip, g => { if (h.hp <= 0) { g.translate(0, -8); g.rotate(-1.5); } drawHero(g, h, T); }, { al: blink ? .45 : 1, res: 3, k: 1.16 });
   if (h.atk > 0) actor('swoosh', 240, 200, 120, 100, h.x, h.y, 30, 1, drawSwoosh, { front: 26, noShadow: true });
-  const n = NPCS[scene.id]; if (n) { decal('blob', n[1], n[2], 32, 14); actor('npc', 200, 180, 100, 160, n[1], n[2], 0, n[1] < h.x ? 1 : -1, g => drawNpc(g, n[0], T), { k: 1.06 }); }
+  const n = NPCS[scene.id]; if (n) { decal('blob', n[1], n[2], 32, 14); actor('npc', 200, 180, 100, 160, n[1], n[2], 0, n[1] < h.x ? 1 : -1, g => drawNpc(g, n[0], T), { k: 1.14, res: 2.8, slow: 1 }); }
   if (treasure) { decal('blob', treasure.x, treasure.y, 24, 11); actor('star', 230, 200, 115, 140, treasure.x, treasure.y, 8, 1, g => { const k = Math.min(1, treasure.t), b = Math.abs(Math.sin(T * 2)) * 8; g.scale(k, k); g.drawImage(glowC, -90, -124, 180, 180); g.save(); g.translate(0, -34); g.rotate(T * .4); for (let i = 0; i < 8; i++) { g.rotate(TAU / 8); g.fillStyle = 'rgba(255,236,150,.5)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-9, -78); g.lineTo(9, -78); g.fill(); } g.restore(); star(g, 0, -34 - b, 24, '#ffd45a'); star(g, 0, -34 - b, 11, '#fff8d0'); }, { noShadow: true }); }
   parts.forEach(p => { if (p.kind !== 'heal' || (p.t < 2 && Math.sin(T * 20) > 0)) return; p.id ??= 'h' + ++uid; decal('blob', p.x, p.y, 13, 6); actor(p.id, 50, 50, 25, 42, p.x, p.y, 6 + Math.sin(T * 4) * 4, 1, g => { inked(g, oval(0, -10, 9, 9), '#ff7f6b', '#c43d52'); dab(g, -3, -13, 2.6, 2, 0, '#fff'); inked(g, shape([[0, -19], [6, -28], [14, -26], [7, -19]]), '#a9d86a', '#4d9a5a', 1.6); }, { still: true, k: 1.2 }); });
   for (const s of shots) { s.id ??= 's' + ++uid; decal('blob', s.x, s.y, 14, 7); if (s.mine) actor(s.id, 100, 100, 50, 50, s.x, s.y, 34, 1, g => { g.drawImage(glowC, -50, -50, 100, 100); inked(g, q => { q.arc(0, 0, 28, -1.4, 1.4); q.quadraticCurveTo(16, 0, 5, -27.6); q.closePath(); }, '#fff0a8', '#f0b34e'); }, { still: true, noShadow: true, rot: -Math.atan2(s.vy, s.vx) }); else actor(s.id, 36, 36, 18, 18, s.x, s.y, 26, 1, g => { inked(g, shape([[-11, 0], [-3, -11], [10, -6], [11, 6], [0, 11]]), '#7a5cc0', '#3d2b74'); dab(g, -3, -4, 3.4, 2.2, -.6, '#e0d2ff'); }, { still: true, k: 1.15 }); }
@@ -294,7 +294,7 @@ function draw(dt) {
   stage(); World.render(dt);
   const g = cx, L = scene.L, at = World.proj; g.setTransform(SC, 0, 0, SC, 0, 0); g.clearRect(0, 0, VW, VH); g.lineCap = g.lineJoin = 'round';
   for (const p of parts) if (p.kind === 'dab') { p.z0 ??= p.y; const [x, y, s] = at(p.x, p.z0, (p.z0 - p.y) * 1.1 + 22); if (s) dab(g, x, y, p.s * s, p.s * .66 * s, p.vx * .02, p.c, Math.min(1, p.t * 2.5)); }
-  if (mode === 'play' && !talking && !(cam.show > 0)) { const np = NPCS[scene.id], n = near(), o = np && [np[1], np[2], 128], s = scene.id === 'home' && sv.items.length && [1850, 680, 118]; for (const [q, k] of [[o, 'npc'], [s, 'sign']]) if (q) { const [x, y0, z] = at(...q); if (!z) continue; const y = y0 + Math.sin(T * 4) * 4; inked(g, shape([[x - 20, y - 15], [x + 20, y - 15], [x + 22, y + 8], [x + 5, y + 11], [x, y + 21], [x - 5, y + 11], [x - 22, y + 8]]), n === k ? '#f7cf5c' : '#fff6df', null); for (const i of [-8, 0, 8]) dab(g, x + i, y - 2, 2.4, 2.4, 0, INK); } }
+  if (mode === 'play' && !talking && !(cam.show > 0)) { const np = NPCS[scene.id], n = near(), o = np && [np[1], np[2], 142], s = scene.id === 'home' && sv.items.length && [1850, 680, 118]; for (const [q, k] of [[o, 'npc'], [s, 'sign']]) if (q) { const [x, y0, z] = at(...q); if (!z) continue; const y = y0 + Math.sin(T * 4) * 4; inked(g, shape([[x - 20, y - 15], [x + 20, y - 15], [x + 22, y + 8], [x + 5, y + 11], [x, y + 21], [x - 5, y + 11], [x - 22, y + 8]]), n === k ? '#f7cf5c' : '#fff6df', n === k ? '#eeb040' : '#ecd9b0'); for (const i of [-8, 0, 8]) dab(g, x + i, y - 2, 2.4, 2.4, 0, INK); } }
   g.textAlign = 'center'; for (const n of nums) { n.y0 ??= n.y + 60; const [x, y, s] = at(n.x, n.y0, n.y0 - n.y + 14); if (!s) continue; g.font = `700 ${typeof n.s === 'number' ? 27 : 23}px "Kaisei Decol",serif`; g.globalAlpha = clamp(n.t * 3, 0, 1); g.lineWidth = 6; g.strokeStyle = INK; g.strokeText(n.s, x, y); g.fillStyle = n.c; g.fillText(n.s, x, y); } g.globalAlpha = 1;
   // 光と空気
   let q = g.createLinearGradient(0, 0, VW * .7, VH); q.addColorStop(0, L.tint[0]); q.addColorStop(.55, 'rgba(255,255,255,0)'); q.addColorStop(1, L.tint[1]); g.fillStyle = q; g.fillRect(0, 0, VW, VH);

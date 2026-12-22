@@ -71,9 +71,11 @@ function smooth(g, p, closed = true) {
     g.lineTo(...p[n - 1]);
   }
 }
-const oval = (x, y, rx, ry, a = 0) => g => g.ellipse(x, y, rx, ry, a, 0, TAU);
-const shape = pts => g => smooth(g, pts);
-const poly = pts => g => { pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); };
+// 形には外接枠 b を持たせ、陰影の向きを決めるのに使う
+const box = (f, pts) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of pts) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } f.b = [a, b, c, d]; return f; };
+const oval = (x, y, rx, ry, a = 0) => box(g => g.ellipse(x, y, rx, ry, a, 0, TAU), [[x - rx, y - ry], [x + rx, y + ry]]);
+const shape = pts => box(g => smooth(g, pts), pts);
+const poly = pts => box(g => { pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); }, pts);
 
 // 立体: 形を塗り、左上からの光で筆あとを重ね、インクの線で囲む
 function vol(g, r, path, [x, y, w, h], ramp, o = {}) {

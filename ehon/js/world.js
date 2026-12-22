@@ -81,11 +81,13 @@ const World = (() => {
   }
   const VS = `uniform float time,sway,lift; uniform vec2 base; uniform sampler2D mask; varying vec2 u; varying vec3 n; varying float d,m;
     void main(){ u=uv; n=normalize(mat3(modelMatrix)*normal); m=texture2D(mask,base).a; vec4 w=modelMatrix*vec4(position,1.); float t=max(position.y,0.); w.x+=sin(time*1.3+base.x*40.+position.x*.012)*t*t*sway; vec4 p=viewMatrix*w; d=-p.z; gl_Position=projectionMatrix*p; if(lift>0.){ vec4 q=projectionMatrix*vec4(p.xy,p.z+lift,1.); gl_Position.z=q.z/q.w*gl_Position.w; } }`;
-  const FS = GLSL + `uniform sampler2D map; uniform float al,lit; varying vec2 u; varying vec3 n; varying float d,m;
+  const FS = GLSL + `uniform sampler2D map; uniform float al,lit,round,side; uniform vec2 px; varying vec2 u; varying vec3 n; varying float d,m;
     void main(){ vec4 c=texture2D(map,u); if(c.a<(lit<.5?.015:.25)) discard;
       vec3 k2=mix(forget(c.rgb),c.rgb,m); float s=dot(normalize(n),normalize(vec3(-.62,.62,.48))); k2*=mix(vec3(1.),mix(vec3(.62,.6,.82),vec3(1.16,1.12,1.),smoothstep(-.35,.95,s)),lit);
+      if(lit<.5&&round>0.){ vec2 e=px*round; float bx=texture2D(map,u+vec2(e.x,0.),3.).a-texture2D(map,u-vec2(e.x,0.),3.).a, by=texture2D(map,u+vec2(0.,e.y),3.).a-texture2D(map,u-vec2(0.,e.y),3.).a;
+        float l=dot(vec2(-bx*side,-by),normalize(vec2(-.62,.7))); k2*=mix(vec3(1.),vec3(.7,.66,.9),clamp(-l,0.,1.)*.8); k2+=vec3(1.,.86,.55)*clamp(l,0.,1.)*.2*c.a; }
       gl_FragColor=vec4(air(k2,d),c.a*al); }`;
-  function paper(t, x, y, o = {}) { return new T3.ShaderMaterial({ uniforms: { ...U, map: { value: t }, al: { value: 1 }, lit: { value: o.lit ?? 1 }, sway: { value: o.sway || 0 }, lift: { value: o.lift || 0 }, base: { value: new T3.Vector2(x / LW, 1 - y / LH) } }, vertexShader: VS, fragmentShader: FS, transparent: true, side: T3.DoubleSide }); }
+  function paper(t, x, y, o = {}) { return new T3.ShaderMaterial({ uniforms: { ...U, map: { value: t }, al: { value: 1 }, round: { value: 0 }, side: { value: 1 }, px: { value: new T3.Vector2() }, lit: { value: o.lit ?? 1 }, sway: { value: o.sway || 0 }, lift: { value: o.lift || 0 }, base: { value: new T3.Vector2(x / LW, 1 - y / LH) } }, vertexShader: VS, fragmentShader: FS, transparent: true, side: T3.DoubleSide }); }
   const depthMat = t => new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, map: t, alphaTest: .5, side: T3.DoubleSide });
   function stand(s, x, y, o = {}) {
     const r = puff(s, o.fat), m = new T3.Mesh(r.g, paper(r.t, x, Math.min(y, LH), o)), k = o.k || 1;
@@ -136,7 +138,7 @@ const World = (() => {
   let glowT, discT, blobT; const glows = [], pool = [];
   function statics() {
     if (glowT) return; const f = (st, n = 128) => { const [c, g] = mk(n, n, 1), q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); st.forEach(([o, k]) => q.addColorStop(o, k)); g.fillStyle = q; g.fillRect(0, 0, n, n); return tex(c, false); };
-    glowT = f([[0, 'rgba(255,205,120,.8)'], [.4, 'rgba(255,170,80,.26)'], [1, 'rgba(255,150,60,0)']]); blobT = f([[0, 'rgba(40,18,80,.55)'], [.55, 'rgba(40,18,80,.32)'], [1, 'rgba(40,18,80,0)']]);
+    glowT = f([[0, 'rgba(255,205,120,.75)'], [.2, 'rgba(255,190,100,.46)'], [.4, 'rgba(255,178,88,.22)'], [.6, 'rgba(255,168,78,.09)'], [.8, 'rgba(255,160,70,.025)'], [1, 'rgba(255,150,60,0)']]); blobT = f([[0, 'rgba(40,18,80,.55)'], [.55, 'rgba(40,18,80,.32)'], [1, 'rgba(40,18,80,0)']]);
     discT = f([[0, '#fff'], [.97, '#fff'], [1, 'rgba(255,255,255,0)']], 256); ringT = {};
   }
   let ringT; const ring = w => ringT[w] ||= (() => { const [c, g] = mk(256, 256, 1); g.strokeStyle = '#fff'; g.lineWidth = w; g.beginPath(); g.arc(128, 128, 126 - w / 2, 0, TAU); g.stroke(); return tex(c, false); })();
@@ -153,11 +155,11 @@ const World = (() => {
   function actor(key, w, h, ax, ay, x, y, z, flip, draw, o = {}) {
     let a = cast.get(key);
     if (!a) {
-      const s = o.res || 2, [c, g] = mk(w, h, s), t = tex(c, false), geo = new T3.PlaneGeometry(w, h).translate(w / 2 - ax, ay - h / 2, 0), m = new T3.Mesh(geo, paper(t, 0, 0, { lit: 0, lift: 100 }));
-      m.material.uniforms.mask = { value: white() }; m.renderOrder = 3; m.castShadow = !o.noShadow; m.customDepthMaterial = depthMat(t); sc.add(m); a = { c, g, t, m, s }; cast.set(key, a);
+      const s = o.res || 2, [c, g] = mk(w, h, s), t = tex(c), geo = new T3.PlaneGeometry(w, h).translate(w / 2 - ax, ay - h / 2, 0), m = new T3.Mesh(geo, paper(t, 0, 0, { lit: 0, lift: 100 }));
+      m.material.uniforms.mask = { value: white() }; m.material.uniforms.round.value = o.noShadow || o.still ? 0 : 7; m.material.uniforms.px.value.set(1 / w, 1 / h); m.renderOrder = 3; m.castShadow = !o.noShadow; m.customDepthMaterial = depthMat(t); sc.add(m); a = { c, g, t, m, s }; cast.set(key, a);
     }
-    a.seen = true; const { g, m } = a; if (!o.still || !a.done) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, a.c.width, a.c.height); g.setTransform(a.s, 0, 0, a.s, ax * a.s, ay * a.s); g.globalAlpha = 1; draw(g); a.t.needsUpdate = true; a.done = true; }
-    m.position.set(x, height(x, y) + z - 1, y * ZS + (o.front || 0)); m.rotation.set(-.1, view.yaw, o.rot || 0); const k = o.k || 1; m.scale.set(flip * k, k, k); m.material.uniforms.al.value = o.al ?? 1; return m;
+    a.seen = true; const { g, m } = a; a.n = (a.n || 0) + 1; if (!a.done || (!o.still && (!o.slow || a.n % 2))) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, a.c.width, a.c.height); g.setTransform(a.s, 0, 0, a.s, ax * a.s, ay * a.s); g.globalAlpha = 1; draw(g); a.t.needsUpdate = true; a.done = true; }
+    m.position.set(x, height(x, y) + z - 1, y * ZS + (o.front || 0)); m.rotation.set(-.1, view.yaw, o.rot || 0); const k = o.k || 1; m.scale.set(flip * k, k, k); m.material.uniforms.al.value = o.al ?? 1; m.material.uniforms.side.value = flip; return m;
   }
   let whiteT; const white = () => whiteT ||= (() => { const [c, g] = mk(4, 4, 1); g.fillRect(0, 0, 4, 4); return tex(c, false); })();
   const drop = m => { m.geometry.dispose(); const t = m.material.uniforms?.map?.value || m.material.map; if (t && t !== glowT) t.dispose(); m.material.dispose(); if (m.customDepthMaterial) m.customDepthMaterial.dispose(); };
@@ -170,7 +172,7 @@ const World = (() => {
     meadow(); (s.L.ponds || []).forEach(water);
     for (const p of s.props) {
       const live = p.leaf; p.m = stand(p.s, p.x, p.y, { rad: p.rad, sway: live ? .00009 : 0, fat: p.tag === 'glow' ? .12 : undefined });
-      const m = p.m.position, L = (a, b, r) => lamp(p.x + a, m.y + b, m.z + 70, r, p);
+      const m = p.m.position, L = (a, b, r) => lamp(p.x + a, m.y + b, m.z + Math.max(70, puff(p.s).cap + 24), r, p);
       if (p.s.spin) { const q = p.s.spin, k = stand(q.c, p.x, p.y, { fat: .05 }); k.position.set(p.x, m.y - q.y, m.z + 42); p.spin = k; }
       if (p.tag === 'lamp') L(36, 100, 95); if (p.tag === 'moon') L(-60, 240, 360); if (p.tag === 'pot') { L(-46, 186, 70); L(42, 180, 70); teaFall(p); }
       if (p.tag === 'glow' && s.id === 'home') for (const [a, b] of [[-278, 258], [-198, 228], [-138, 302], [162, 298], [217, 232], [287, 288], [-62, 182], [56, 212]]) L(a, b, 66);
@@ -195,7 +197,7 @@ const World = (() => {
   function render(dt) {
     for (let i = used; i < pool.length; i++) pool[i].visible = false; for (const [k, a] of cast) if (!a.seen) { sc.remove(a.m); drop(a.m); cast.delete(k); }
     U.time.value = T; U.hue.value = S.hue; if (S.maskDirty) { U.mask.value.needsUpdate = true; S.maskDirty = false; }
-    for (const g of glows) { g.m.material.opacity = g.prop.col * (g.prop.tag === 'moon' ? .5 : .85) * (.88 + Math.sin(T * 3 + g.p) * .12); g.m.quaternion.copy(cam3.quaternion); }
+    for (const g of glows) { g.m.material.opacity = g.prop.col * (g.prop.tag === 'moon' ? .5 : .85) * (.88 + Math.sin(T * 3 + g.p) * .12); g.m.rotation.y = view.yaw; }
     for (const p of S.props) { p.m.material.uniforms.al.value = p.al ?? 1; if (p.spin) { p.spin.rotation.z = -(T * .5 * p.col + p.x); } }
     postMat.uniforms.f.value = view.d; gl.setRenderTarget(rt); gl.render(sc, cam3); gl.setRenderTarget(null); gl.render(post, postCam); gl.info.reset();
     // 重い端末では自動で軽くする
