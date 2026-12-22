@@ -268,7 +268,7 @@ function camera(k, dt = 0) {
 // ---- 描画 ----
 // 3Dの舞台は World が、その上の文字・光・しぶきはこの2D画面が受けもつ
 const [glowC] = (() => { const [c, g] = mk(128, 128, 1); const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,205,120,.75)'); q.addColorStop(.4, 'rgba(255,170,80,.25)'); q.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return [c]; })();
-const BOX = { blot: [120, 120, 60, 100], moth: [150, 130, 75, 112], nib: [160, 110, 85, 92] }, BIG = [460, 400, 230, 325];
+const BOX = { blot: [120, 120, 60, 100], moth: [150, 130, 75, 112], nib: [160, 110, 85, 92] }, BIG = [460, 420, 230, 345];
 function drawSwoosh(g) {
   const p = 1 - h.atk / h.atkLen, e = 1 - (1 - p) ** 3, a = Math.atan2(h.dy * .8, h.dx), s = h.combo % 2 ? -1 : 1, R = h.combo === 2 ? 88 : 72;
   g.scale(1, .82);
@@ -283,7 +283,7 @@ function stage() {
   if (mode === 'title') return;
   for (const e of foes) if (Math.abs(e.x - World.view.x) < VW * 1.1) { const b = e.boss ? BIG : BOX[e.kind]; decal('blob', e.x, e.y, e.rad * (e.boss ? 1.5 : 1.2), e.rad * .55, '#ffffff', 1 / (1 + (e.z || 0) / 160)); actor(e.id, ...b, e.x, e.y, e.z || 0, e.flip, g => drawFoe(g, { ...e, z: 0 }, stopT > 0 ? 0 : T), { al: stopT > 0 ? .8 : 1, k: e.boss ? 1.14 : 1.16, res: e.boss ? 1.8 : 2.6, slow: 1 }); }
   decal('blob', h.x, h.y, 27, 13); const blink = h.inv > 0 && h.roll <= 0 && Math.sin(T * 40) > .3;
-  actor('hero', 260, 230, 130, 180, h.x, h.y, 0, h.flip, g => { if (h.hp <= 0) { g.translate(0, -8); g.rotate(-1.5); } drawHero(g, h, T); }, { al: blink ? .45 : 1, res: 3, k: 1.16 });
+  actor('hero', 260, 240, 130, 190, h.x, h.y, 0, h.flip, g => { if (h.hp <= 0) { g.translate(0, -8); g.rotate(-1.5); } drawHero(g, h, T); }, { al: blink ? .45 : 1, res: 3, k: 1.16 });
   if (h.atk > 0) actor('swoosh', 240, 200, 120, 100, h.x, h.y, 30, 1, drawSwoosh, { front: 26, noShadow: true });
   const n = NPCS[scene.id]; if (n) { decal('blob', n[1], n[2], 32, 14); actor('npc', 200, 180, 100, 160, n[1], n[2], 0, n[1] < h.x ? 1 : -1, g => drawNpc(g, n[0], T), { k: 1.14, res: 2.8, slow: 1 }); }
   if (treasure) { decal('blob', treasure.x, treasure.y, 24, 11); actor('star', 230, 200, 115, 140, treasure.x, treasure.y, 8, 1, g => { const k = Math.min(1, treasure.t), b = Math.abs(Math.sin(T * 2)) * 8; g.scale(k, k); g.drawImage(glowC, -90, -124, 180, 180); g.save(); g.translate(0, -34); g.rotate(T * .4); for (let i = 0; i < 8; i++) { g.rotate(TAU / 8); g.fillStyle = 'rgba(255,236,150,.5)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-9, -78); g.lineTo(9, -78); g.fill(); } g.restore(); star(g, 0, -34 - b, 24, '#ffd45a'); star(g, 0, -34 - b, 11, '#fff8d0'); }, { noShadow: true }); }
