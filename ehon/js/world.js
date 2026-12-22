@@ -208,5 +208,5 @@ const World = (() => {
     // 重い端末では自動で軽くする
     if (dt > .03) slow++; else slow = Math.max(0, slow - .5); if (slow > 70 && tier < 2) { tier++; slow = 0; postMat.uniforms.q.value = 8; size(innerWidth, innerHeight); if (tier === 2) gl.shadowMap.autoUpdate = true, sun.shadow.mapSize.setScalar(512), sun.shadow.map && (sun.shadow.map.dispose(), sun.shadow.map = null); }
   }
-  return { raw: () => ({ sc, U, GLSL }), shot: c => { gl.setRenderTarget(null); gl.render(sc, c); }, init, size, build, look, proj, begin, actor, decal, render, height, view, ZS };
+  return { raw: () => ({ sc, U, GLSL }), shot: c => { gl.setRenderTarget(null); gl.render(sc, c); gl.info.reset(); }, init, size, build, look, proj, begin, actor, decal, render, height, view, ZS };
 })();

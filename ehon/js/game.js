@@ -34,6 +34,7 @@ addEventListener('keydown', e => {
   if (/^(KeyK|KeyX)$/.test(e.code)) skill();
   if (/^(KeyL|Space|ShiftLeft)$/.test(e.code)) { e.preventDefault(); talking ? act() : roll(); }
   if (e.code === 'KeyQ') cycle();
+  if (e.code === 'KeyC') keys.walk = !keys.walk;
 });
 addEventListener('keyup', e => { if (KM[e.code]) keys[KM[e.code]] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
@@ -181,7 +182,7 @@ function runReveals(dt) {
   reveals = reveals.filter(v => v.end > 0);
 }
 
-function move() { if (cam.hard) return [0, 0]; let x = (keys.r || 0) - (keys.l || 0) + joy.x, y = (keys.d || 0) - (keys.u || 0) + joy.y; const d = Math.hypot(x, y); return d > 1 ? [x / d, y / d] : [x, y]; }
+function move() { if (cam.hard) return [0, 0]; let x = (keys.r || 0) - (keys.l || 0) + joy.x, y = (keys.d || 0) - (keys.u || 0) + joy.y; const d = Math.hypot(x, y), k = keys.walk && !joy.x && !joy.y ? .43 : 1; return d > 1 ? [x / d * k, y / d * k] : [x * k, y * k]; }
 function collide(o, pad = 14) {
   for (const p of scene.props) if (p.rad) push(o, p.x, p.y, p.rad + pad, p.rad * .3 + pad * .6);
   for (const [x, y, a, b] of scene.L.ponds || []) push(o, x, y, a + pad, b + pad * .6);

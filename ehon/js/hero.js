@@ -168,6 +168,18 @@ const Hero3D = (() => {
     sc.add(...meshes); ready = true;
   }
 
+  // ---- 足の運び ----
+  // 一歩 = 接地(地面と同じ速さで後ろへ) + 遊脚。鍵は [時刻, 前後, 高さ, つま先の傾き(+が下向き)]
+  const SW = { run: [[0, -1, 0, .95], [.16, -1.22, 15, 1.3], [.36, -.72, 27, 1.2], [.56, .2, 25, .62], [.76, 1.12, 14, .02], [.9, 1.22, 4.5, -.16], [1, 1, 0, -.1]], walk: [[0, -1, 0, .72], [.18, -.86, 6.5, .8], [.42, -.2, 8, .42], [.66, .62, 4, -.08], [.86, 1.08, 3.4, -.3], [1, 1, 0, -.27]] };
+  function key(K, u, c, m0, m1) { let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], h = b[0] - a[0], t = (u - a[0]) / h, ta = i ? (b[c] - K[i - 1][c]) / (b[0] - K[i - 1][0]) : m0, tb = i < K.length - 2 ? (K[i + 2][c] - a[c]) / (K[i + 2][0] - a[0]) : m1, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * a[c] + (t3 - 2 * t2 + t) * h * ta + (3 * t2 - 2 * t3) * b[c] + (t3 - t2) * h * tb; }
+  function step(kind, p, duty, reach, back, o) { // reach: 着地の前方距離, back: 離地の後方距離
+    const R = kind === 'run', mid = (reach - back) / 2, half = (reach + back) / 2; let z, y = 0, a;
+    if (p < duty) { const u = p / duty; z = lerp(reach, -back, u); a = R ? lerp(-.1, 0, sm(0, .16, u)) + .95 * Math.pow(sm(.42, 1.08, u) / sm(.42, 1.08, 1), 1.25) : lerp(-.27, 0, sm(0, .2, u)) + .72 * Math.pow(sm(.5, 1.06, u) / sm(.5, 1.06, 1), 1.3); }
+    else { const u = (p - duty) / (1 - duty), v = -2 * (1 - duty) / duty; z = mid + half * key(SW[kind], u, 1, v, v); y = Math.max(0, key(SW[kind], u, 2, R ? 70 : 30, R ? -46 : -20)); a = key(SW[kind], u, 3, R ? 3 : 1.4, .3); }
+    // つま先 (またはかかと) を軸に転がる分だけ、足首を持ち上げる
+    const c = Math.cos(a), q = Math.sin(a), k = p < duty ? 1 : Math.max(0, 1 - y / 9); if (a > 0) { y += 5 * c + 7.5 * q - 5; z += (7.5 - 7.5 * c + 5 * q) * k; } else y += -4 * q; o.z = z; o.y = y; o.a = a; return o;
+  }
+
   // ---- ポーズの計算 ----
   const e1 = new T3.Euler(), E = (x, y, z) => new T3.Quaternion().setFromEuler(e1.set(x, y, z, 'YXZ')), mA = new T3.Matrix4(), mB = new T3.Matrix4();
   const frame = (d, u, m) => { const y = d.clone().normalize(), x = V().crossVectors(y, u); if (x.lengthSq() < 1e-6) x.crossVectors(y, V(1, 0, .01)); x.normalize(); return m.makeBasis(x, y, V().crossVectors(x, y)); };
@@ -183,12 +195,13 @@ const Hero3D = (() => {
   function pose(h, dt) {
     if (S.px === null || hyp(h.x - S.px, h.y - S.py) > 130) { S.px = h.x; S.py = h.y; S.gy = World.height(h.x, h.y); S.yaw = Math.atan2(h.dx || 1, (h.dy || 0) * 1.3 + .35); for (const c of cloths) c.fresh = true; trail.pts.length = 0; }
     const ZS = World.ZS, vx = (h.x - S.px) / Math.max(dt, .001), vz = (h.y - S.py) * ZS / Math.max(dt, .001), v = hyp(vx, vz), atk = h.atk > 0, rolling = h.roll > 0, move = !atk && !rolling && h.moving; S.px = h.x; S.py = h.y;
-    S.sp += ((move ? Math.min(v, 290) : 0) - S.sp) * damp(11, dt); const run = sm(12, 150, S.sp);
+    S.sp += ((move ? Math.min(v, 290) : 0) - S.sp) * damp(move ? 20 : 13, dt); const gw = sm(6, 58, S.sp), run = sm(112, 178, S.sp); // gw: 歩みの強さ, run: 歩き→走り
     // 向きはどこへでも、最短の弧でなめらかに
     let want = Math.atan2(h.dx, h.dy * ZS * .78); if (!move && !atk && !rolling && S.look !== undefined) want = S.look; if (move || atk || rolling) S.look = undefined; const df = Math.atan2(Math.sin(want - S.yaw), Math.cos(want - S.yaw)), w = df * damp(atk ? 26 : rolling ? 30 : 12.5, dt); S.yaw += w; S.turn += (clamp(w / Math.max(dt, .001) * .035, -.3, .3) * run - S.turn) * damp(8, dt);
-    const stride = lerp(34, 74, run), duty = lerp(.6, .4, run); S.ph = (S.ph + S.sp * dt * duty / stride) % 1;
-    const ph = S.ph * TAU, br = Math.sin(T * 1.7), idle = 1 - run, sway = Math.sin(T * .55) * idle, tg = { g: V(-25.5 + sway * .3, 62 + br * .25, 9), d: V(-.05, 1, .05), l: V(14.6 + sway * .4, 59 + br * .4, 3), hold: 0, crouch: 1.4 + br * .35 * idle + run * 3.4, hp: 0, ht: 0, cp: .03 + br * .018, ct: -.06, cr: 0, hy: Math.sin(T * .37) * .3 * sm(.2, .8, Math.sin(T * .21) * .5 + .5), hx: .07 + Math.sin(T * .6) * .03, st: 0, slide: 0 }; let rate = 11;
-    if (run > .01) { const s = Math.sin(ph), k = run, L = (a, b) => a + (b - a) * k; tg.g.set(L(-25.5, -20 - s * 1.5), L(62, 62 + Math.abs(s) * 2), L(9, 3 + s * 7)); tg.d.set(-.05, 1, .05).lerp(V(-.34, .16 + s * .06, -.95), k).normalize(); tg.l.set(L(16.5, 13.5 + s * 2), L(60, 69 - s * 5), L(4, 6 - s * 17)); tg.hp = .15 * k; tg.cp += .13 * k; tg.ht = s * .13 * k; tg.ct = -s * .24 * k; tg.hy *= 1 - k; tg.hx = -.13 * k; tg.slide = 6 * k; }
+    const duty = lerp(.62, .37, run), cyc = lerp(lerp(52, 90, clamp(S.sp / 95, 0, 1.25)), 137 + (S.sp - 205) * .4, run); if (gw < .02) S.ph = duty * .5; S.ph = (S.ph + S.sp * dt / cyc) % 1;
+    const ph = S.ph * TAU, br = Math.sin(T * 1.7), idle = 1 - gw, sway = Math.sin(T * .55) * idle, tg = { g: V(-25.5 + sway * .3, 62 + br * .25, 9), d: V(-.05, 1, .05), l: V(14.6 + sway * .4, 59 + br * .4, 3), hold: 0, crouch: 1.4 + br * .35 * idle + gw * 1.3 + run * 2.6, hp: 0, ht: 0, cp: .03 + br * .018, ct: -.06, cr: 0, hy: Math.sin(T * .37) * .3 * sm(.2, .8, Math.sin(T * .21) * .5 + .5), hx: .07 + Math.sin(T * .6) * .03, st: 0, slide: 0 }; let rate = 11;
+    // 移動中の構えの土台。振りは、遅れが出ないよう平滑化のあとで足す
+    if (gw > .01) { tg.g.lerp(V(lerp(-22, -19.5, run), 61, lerp(5, 1, run)), gw); tg.d.lerp(V(-.24, lerp(.42, -.04, run), -1).normalize(), gw).normalize(); tg.l.lerp(V(lerp(15.5, 13.8, run), lerp(57.2, 74.5, run), lerp(3, 5, run)), gw); tg.hp = gw * lerp(.02, .09, run); tg.cp += gw * lerp(.03, .15 + clamp(S.sp - 205, 0, 80) * .0008, run); tg.ct *= 1 - gw; tg.hy *= 1 - gw * .8; tg.hx = lerp(tg.hx, .02, gw); tg.slide = 6 * gw; }
     if (h.cast > 0) { rate = 20; tg.g.set(-14, 98, 15); tg.d.set(.1, 1, .25).normalize(); tg.l.set(20, 88, 14); tg.cp = -.12; tg.hx = -.25; }
     let spin = 0; if (atk) {
       rate = 48; const p = 1 - h.atk / h.atkLen, u = 1 - Math.pow(1 - p, 2.6), c = h.combo; let a, ti; if (c === 0) { a = lerp(-2.15, 1.75, u); ti = lerp(.55, -.34, sm(0, .6, u)); } else if (c === 1) { a = lerp(2.1, -1.95, u); ti = lerp(-.38, .42, sm(.2, 1, u)); } else { a = lerp(-1.5, -.15, u); ti = lerp(.3, -.36, sm(0, .5, u)); spin = u * TAU; }
@@ -197,23 +210,26 @@ const Hero3D = (() => {
     if (h.hurt > 0) { rate = 24; tg.cp = -.32; tg.hx = -.3; tg.crouch = 6; }
     S.roll = rolling ? 1 - h.roll / .36 : 0; if (rolling) { rate = 34; tg.g.set(-15, 60, 12); tg.d.set(-.75, .1, -.6).normalize(); tg.l.set(12, 52, 15); tg.cp = .75; tg.hp = .3; tg.hx = .6; tg.crouch = 24; tg.slide = 8; }
     S.down += ((h.hp <= 0 ? 1 : 0) - S.down) * damp(7, dt); if (S.down > .05) { tg.crouch = 14; tg.cp = .3; tg.hx = .4; }
-    const k = damp(rate, dt); for (const q in tg) { if (tg[q].isVector3) cur[q].lerp(tg[q], k); else cur[q] += (tg[q] - cur[q]) * k; } if (cur.d.lengthSq() < .05) cur.d.set(-.8, .3, .4); const dir = cur.d.clone().normalize();
+    const k = damp(rate, dt); for (const q in tg) { if (tg[q].isVector3) cur[q].lerp(tg[q], k); else cur[q] += (tg[q] - cur[q]) * k; } if (cur.d.lengthSq() < .05) cur.d.set(-.8, .3, .4);     // 歩みの振り: 右足が前なら左手が前、腰と肩は逆へねじれる
+    S.gm = (S.gm || 0) + ((move ? 1 : 0) - (S.gm || 0)) * damp(move ? 14 : 18, dt); const am = gw * S.gm, sw = Math.cos(ph + .42), ms = ph - duty * Math.PI, over = Math.cos(ms), L = cur.l.clone(), G = cur.g.clone(), D = cur.d.clone(); S.lean = (S.lean || 0) + (clamp((S.sp - (S.osp || 0)) / Math.max(dt, .001) * .00022, -.16, .16) - (S.lean || 0)) * damp(9, dt); S.osp = S.sp;
+    const wa = (sw + 1) / 2; L.x += am * lerp(-sw * 1.2, -sw * 4.2, run); L.y += am * lerp(Math.abs(sw) * 1.6 + sw * 1.2, sw * 9 + wa * 1.5, run); L.z += am * sw * lerp(12.5, 16, run); G.z -= am * sw * lerp(6, 7.5, run); G.y += am * lerp(.6, -sw * 1.6, run); D.y -= am * sw * lerp(.05, .075, run); D.x += am * sw * .04;
+    const osc = { ht: am * sw * lerp(.1, .15, run), ct: -am * sw * lerp(.2, .33, run), roll: -am * over * lerp(.055, .045, run), x: -am * over * lerp(1.7, .9, run) }; const dir = D.normalize();
     // 体幹
-    const bob = run * (Math.cos(ph * 2 + .5) * 2.4) , Y0 = 62 - cur.crouch + bob; P3.hips.set(sway * 1.6 + Math.sin(ph) * run * 1.1, Y0, run * 1.5 - cur.crouch * .18); Q.hips.copy(E(cur.hp, cur.ht, Math.sin(ph) * .06 * run - S.turn * .5 + sway * .03));
-    child('spine', 'hips', E(cur.cp * .5, cur.ct * .45, S.turn * -.3 - sway * .02)); child('chest', 'spine', E(cur.cp * .5, cur.ct * .55, -sway * .025 - Math.sin(ph) * .05 * run)); child('neck', 'chest', E((cur.hx - cur.cp * .9 - cur.hp * .8) * .45, (cur.hy - (cur.ct + cur.ht) * .7) * .4, 0)); child('head', 'neck', E((cur.hx - cur.cp * .9 - cur.hp * .8) * .55, (cur.hy - (cur.ct + cur.ht) * .7) * .6, 0));
+    const bob = am * lerp(Math.cos(ms * 2) * 1.25 - .5, -Math.cos(ms * 2) * 2.2, run), Y0 = 62 - cur.crouch + bob; P3.hips.set(sway * 1.6 + osc.x, Y0, gw * 1.2 - cur.crouch * .18); Q.hips.copy(E(cur.hp + S.lean * .7, cur.ht + osc.ht, osc.roll - S.turn * .5 + sway * .03)); const tw = cur.ct + osc.ct, tt = tw + cur.ht + osc.ht, lp = cur.cp * .9 + cur.hp * .8 + S.lean * .9;
+    child('spine', 'hips', E(cur.cp * .5 + S.lean * .3, tw * .45, S.turn * -.3 - sway * .02 - osc.roll * .7)); child('chest', 'spine', E(cur.cp * .5, tw * .55, -sway * .025 - osc.roll * .6)); child('neck', 'chest', E((cur.hx - lp) * .45, (cur.hy - tt * .92) * .4, 0)); child('head', 'neck', E((cur.hx - lp) * .55, (cur.hy - tt * .92) * .6, 0));
     S.hatV += (-S.hatA * 120 - S.hatV * 9 + (S.sp * .9 + 6 * Math.sin(T * 2.3)) * .22 - S.turn * 20) * dt; S.hatA += S.hatV * dt; S.hatA = clamp(S.hatA, -.7, .7); child('hat', 'head', E(S.hatA * .7, S.turn * .9, S.hatA * .25));
     // 筆と腕: 両手は柄を追いかける
-    for (const n of ['ua0', 'ua1']) child(n, 'chest', Qt()); const body = Q.chest.clone().slerp(Qt(), atk ? .55 : .35), grip = cur.g.clone(); grip.y += bob - (cur.crouch - 1.4) * .75; if (idle > .7 && !atk && !rolling && !(h.cast > 0) && S.down < .1) grip.y = lerp(grip.y, 58.5 + 1.5, .5);
+    for (const n of ['ua0', 'ua1']) child(n, 'chest', Qt()); const body = Q.chest.clone().slerp(Qt(), atk ? .55 : .35), grip = G; grip.y += bob - (cur.crouch - 1.4) * .75; if (idle > .7 && !atk && !rolling && !(h.cast > 0) && S.down < .1) grip.y = lerp(grip.y, 58.5 + 1.5, .5);
     const hq = align(FW, UP, dir, P3.ua0.clone().sub(grip)), off = V().subVectors(RP.ha0, RP.brush).applyQuaternion(hq); limb('ua0', 'fa0', 'ha0', grip.clone().add(off), V(-.65, -.45, -.75), V(-.3, 0, -1)); Q.ha0.copy(hq); const gx = V().subVectors(RP.brush, RP.ha0).applyQuaternion(hq).add(P3.ha0); P3.brush.copy(gx).addScaledVector(dir, cur.slide); Q.brush.copy(hq);
-    const lt = cur.l.clone(); lt.y += bob - (cur.crouch - 1.4) * .6; const lq0 = align(UP.clone().negate(), FW, V(.12, -1, .25 + run * .9), V(-.5, .3, 1)), l2 = gx.clone().addScaledVector(dir, -15), hq2 = align(FW, UP, dir, P3.ua1.clone().sub(l2)), off2 = V(RP.ha1.x - (RP.ha1.x + .6), RP.ha1.y - 51.8, RP.ha1.z - 1.8).applyQuaternion(hq2); lt.lerp(l2.add(off2), cur.hold);
+    const lt = L; lt.y += bob - (cur.crouch - 1.4) * .6; const lq0 = align(UP.clone().negate(), FW, V(.12, -1, .25 + run * .9), V(-.5, .3, 1)), l2 = gx.clone().addScaledVector(dir, -15), hq2 = align(FW, UP, dir, P3.ua1.clone().sub(l2)), off2 = V(RP.ha1.x - (RP.ha1.x + .6), RP.ha1.y - 51.8, RP.ha1.z - 1.8).applyQuaternion(hq2); lt.lerp(l2.add(off2), cur.hold);
     limb('ua1', 'fa1', 'ha1', lt, V(.6, -.4, -.8), V(.3, 0, -1)); Q.ha1.copy(Q.fa1).slerp(hq2, cur.hold);
     // 穂先は遅れてしなる
     const td = dir.clone().applyAxisAngle(UP, S.yaw), ax = td.sub(S.tipA); S.tipV.addScaledVector(ax, dt * 900).multiplyScalar(Math.exp(-dt * 26)); S.tipA.addScaledVector(S.tipV, dt); const lag = S.tipA.clone().applyAxisAngle(UP, -S.yaw); if (lag.lengthSq() < .1 || !(lag.lengthSq() < 9)) { lag.copy(dir); S.tipA.copy(dir).applyAxisAngle(UP, S.yaw); S.tipV.set(0, 0, 0); } lag.normalize(); child('tip', 'brush', Qt()); Q.tip.copy(Qt().slerp(Qt().setFromUnitVectors(dir, lag), .75).multiply(Q.brush));
     // 脚: 接地した足は地面に残る
     const cy = Math.cos(S.yaw), sy = Math.sin(S.yaw); for (const n of [0, 1]) {
-      const sd = n ? 1 : -1, q = (S.ph + (n ? .5 : 0)) % 1, st = q < duty, u = st ? q / duty : (q - duty) / (1 - duty), F = V(sd * lerp(6.8, 4.2, run), 0, 0); let pit = 0; if (st) { F.z = lerp(.5, -.5, u) * stride * .98 + 2; pit = u > .62 ? (u - .62) * 1.7 : 0; F.y = pit * 7; } else { F.z = lerp(-.5, .5, u * u * (3 - 2 * u)) * stride + 2; F.y = Math.sin(u * Math.PI) * lerp(7, 17, run) + (1 - u) * 4.5; pit = lerp(.75, -.3, u); }
-      F.z *= Math.min(1, run * 1.4); F.y *= Math.min(1, run * 1.6); pit *= Math.min(1, run * 1.4); F.lerp(V(sd * 8.2, 0, n ? 4 : -2.5), 1 - Math.min(1, run * 1.5)); const sf = V(sd * 9.5, 0, n ? 17 : -17); F.lerp(sf, cur.st); if (rolling) F.set(sd * 6, 22, 14);
-      const f = S.foot[n]; f.lerp(F, damp(rolling ? 30 : 34, dt)); const wx = h.x + f.x * cy + f.z * sy, wz = h.y + (-f.x * sy + f.z * cy) / ZS, gy = clamp(World.height(wx, wz) - S.gy, -9, 9), A = f.clone(); A.y += gy + 7; A.z -= 1; const th = 'th' + n; child(th, 'hips', Qt()); limb(th, 'sh' + n, 'ft' + n, A, V(sd * .14, 0, 1), FW); Q['ft' + n].copy(E(clamp(pit + (rolling ? .6 : 0), -.5, 1.1), sd * .16, 0));
+      const sd = n ? 1 : -1, q = (S.ph + (n ? .5 : 0)) % 1, F = V(sd * 8.2, 0, n ? 4 : -2.5), con = cyc * duty; F.lerp(V(sd * 9.5, 0, n ? 17 : -17), cur.st); if (rolling) F.set(sd * 6, 22, 14);
+      const wk = step('walk', q, duty, con * .5, con * .5, {}), rn = step('run', q, duty, con * .41, con * .59, {}), gz = lerp(wk.z, rn.z, run), gyy = lerp(wk.y, rn.y, run), pit = am * lerp(wk.a, rn.a, run);
+      const f = S.foot[n]; S.fo = S.fo || [V(-8, 0, 0), V(8, 0, 0)]; S.fo[n].lerp(F, damp(rolling ? 30 : 20, dt)); f.copy(S.fo[n]).lerp(V(sd * lerp(5.6, 3.6, run), gyy, gz), am); const wx = h.x + f.x * cy + f.z * sy, wz = h.y + (-f.x * sy + f.z * cy) / ZS, gy = clamp(World.height(wx, wz) - S.gy, -9, 9), A = f.clone(); A.y += gy + 7; A.z -= 1; S.toe = S.toe || []; S.toe[n] = { z: f.z, y: f.y, st: q < duty, need: 0 }; const th = 'th' + n; child(th, 'hips', Qt()); S.toe[n].need = P3[th].distanceTo(A); limb(th, 'sh' + n, 'ft' + n, A, V(sd * .1, 0, 1), FW); Q['ft' + n].copy(E(clamp(pit + (rolling ? .6 : 0), -.5, 1.4), sd * lerp(.16, .06, am), 0));
     }
     // 世界へ
     S.gy += (World.height(h.x, h.y) - S.gy) * damp(16, dt); const root = new T3.Matrix4().makeRotationY(S.yaw + spin).setPosition(h.x, S.gy, h.y * ZS);
