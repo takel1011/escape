@@ -45,15 +45,15 @@ tun, _ = part(V, UV, G, ['helper-tights'], 'Coat'); subdiv(tun, 1)
 arm = lambda c: np.linalg.norm(c - np.sign(c[:, :1]) * [1, 0, 0] * abs(sh[0]) - [0, sh[1], sh[2]], axis=1)
 def body_top(c):
     ax = np.abs(c[:, 0]); t = ((np.stack([ax, c[:, 1], c[:, 2]], 1) - el) @ (wr - el)) / np.dot(wr - el, wr - el); isarm = ax > abs(sh[0]) + .02
-    return (c[:, 2] > wz - .06) & (c[:, 2] < nk[2] + .035) & (~isarm | (t < .93))
+    return (c[:, 2] > wz - .06) & (c[:, 2] < nk[2] + .035) & (~isarm | (t < 1.03))
 cut(tun, body_top); tr, _ = part(V, UV, G, ['helper-tights'], 'Trousers'); cut(tr, lambda c: (c[:, 2] < wz + .03) & (c[:, 2] > an[2] + .06) & (np.abs(c[:, 0]) < .4) & ~((np.abs(c[:, 0]) > .27) & (c[:, 2] > hp[2] - .25))); subdiv(tr, 1)
 c = coords(tr); inflate(tr, .012 + .022 * sm(kn[2] - .22, kn[2] + .06, c[:, 2]) * (1 - sm(hp[2], wz, c[:, 2]) * .6))
 c = coords(tun); lx = np.stack([np.abs(c[:, 0]), c[:, 1], c[:, 2]], 1); t = np.clip(((lx - el) @ (wr - el)) / np.dot(wr - el, wr - el), -1, 1.1)
-inflate(tun, .018 + .012 * sm(-.8, .5, t) * (np.abs(c[:, 0]) > .2) + .006)
+inflate(tun, .012 + .010 * sm(-.8, .5, t) * 1.5 * (np.abs(c[:, 0]) > .2) + .006)
 collide(skin, .004)
 for o, pin, sk in ((tun, None, -.10), (tr, None, -.09)):
     c = coords(o)
-    if o is tun: lx = np.stack([np.abs(c[:, 0]), c[:, 1], c[:, 2]], 1); t = ((lx - el) @ (wr - el)) / np.dot(wr - el, wr - el); pin = np.maximum(sm(.84, .92, t) * (lx[:, 0] > .25), np.maximum(sm(nk[2] - .02, nk[2] + .02, c[:, 2]), 1 - sm(wz - .05, wz - .01, c[:, 2])))
+    if o is tun: lx = np.stack([np.abs(c[:, 0]), c[:, 1], c[:, 2]], 1); t = ((lx - el) @ (wr - el)) / np.dot(wr - el, wr - el); pin = np.maximum(sm(.95, 1.02, t) * (lx[:, 0] > .25), np.maximum(sm(nk[2] - .02, nk[2] + .02, c[:, 2]), 1 - sm(wz - .05, wz - .01, c[:, 2])))
     else: pin = np.maximum(sm(wz - .02, wz + .02, c[:, 2]), 1 - sm(an[2] + .1, an[2] + .2, c[:, 2]))
     drape(o, pin, 24, bend=.25, shrink=sk); subdiv(o, 1)
 for o in (tun, tr): collide(o, .005)
@@ -64,20 +64,20 @@ def tube(n, m, fn, name, close=False):
     uv = [[((q % n) + (1 if k in (1, 2) else 0)) / n, 1 - q0 / (m)] for q0, f in ((f[0] // n, f) for f in fs) for k, q in enumerate([f[0]] * 4)]; return mesh(name, vs, fs, uv)
 import bmesh as _b
 def torso(o):
-    q = o.copy(); q.data = o.data.copy(); return cut(q, lambda c: np.abs(c[:, 0]) < .21)
+    q = o.copy(); q.data = o.data.copy(); return cut(q, lambda c: np.abs(c[:, 0]) < .165)
 _tq = [torso(tun), torso(tr)]; Tb = tree(*_tq); [bpy.data.objects.remove(q) for q in _tq]
 def ring(a, z, off, cy=None):
     """胴のまわりの点。a=0が正面"""
-    cy = J('spine-3')[1] if cy is None else cy; d = Vector((math.sin(a), -math.cos(a), 0)); far = Vector((0, cy, z)) + d * .6; h = Tb.ray_cast(far, -d); p = h[0] if h[0] else Vector((0, cy, z)) + d * .14; r = min((p - Vector((0, cy, z))).length, .2) + off; return np.array(Vector((0, cy, z)) + d * r)
+    cy = J('spine-3')[1] if cy is None else cy; d = Vector((math.sin(a), -math.cos(a), 0)); far = Vector((0, cy, z)) + d * .6; h = Tb.ray_cast(far, -d); p = h[0] if h[0] else Vector((0, cy, z)) + d * .14; r = min((p - Vector((0, cy, z))).length, .165) + off; return np.array(Vector((0, cy, z)) + d * r)
 def skirt_fn(u, v):
-    a = .24 + u * (math.tau - .48) + v * 0; p0 = ring(a, wz + .01, .012); L = (hp[2] - an[2]) * .86; ple = 1 + .10 * math.sin(a * 13) * sm(0, .3, v); out = np.array([math.sin(a), -math.cos(a) * 1.05, 0]); return p0 + out * (.012 + .15 * v ** .9) * ple + np.array([0, .03 * v, -v * L * (1 + .02 * math.sin(a * 3))])
+    a = .24 + u * (math.tau - .48) + v * 0; p0 = ring(a, wz + .01, .012); L = (hp[2] - an[2]) * .93; ple = 1 + .10 * math.sin(a * 13) * sm(0, .3, v); out = np.array([math.sin(a), -math.cos(a) * 1.05, 0]); return p0 + out * (.012 + .13 * v ** .9) * ple + np.array([0, .03 * v, -v * L * (1 + .02 * math.sin(a * 3))])
 sk = tube(110, 56, skirt_fn, 'Skirt'); c = coords(sk); drape(sk, np.repeat((sm(.06, 0, np.linspace(0, 1, 56)) if False else np.clip(1 - np.linspace(0, 1, 56) / .05, 0, 1)), 110), 26 if FAST else 46, bend=.5, stiff=22, wind=((.25, 1, .05), 60))
 
 # ---- 肩にかけた帆布 (破れた肩マント) ----
 collide(sk, .006); cy0 = nk[1]
 def cape_fn(u, v):
-    a = -.16 + u * (math.tau - .12); r0 = np.array([math.sin(a) * .092, -math.cos(a) * .098 + cy0 + .006, 0]); out = np.array([math.sin(a) * 1.25, -math.cos(a) * .95, 0]); back = (1 - math.cos(a)) / 2; L = .31 + .20 * back - .05 * math.sin(a); s = v * L; f = min(s, .21); ple = 1 + .05 * math.sin(a * 11) * v
-    return r0 + out * f * ple + out * max(s - .21, 0) * .28 + np.array([0, .03 * back * v, nk[2] + .012 - .03 * (1 - back) - f * .24 - max(s - .21, 0) * .93 - .0])
+    a = -.16 + u * (math.tau - .12); r0 = np.array([math.sin(a) * .092, -math.cos(a) * .098 + cy0 + .006, 0]); out = np.array([math.sin(a) * 1.25, -math.cos(a) * .95, 0]); back = (1 - math.cos(a)) / 2; L = .31 + .20 * back - .05 * math.sin(a); L *= .92; s = v * L; f = min(s, .19); ple = 1 + .05 * math.sin(a * 11) * v
+    return r0 + out * f * ple + out * max(s - .19, 0) * .28 + np.array([0, .03 * back * v, nk[2] + .012 - .03 * (1 - back) - f * .24 - max(s - .19, 0) * .93 - .0])
 cp = tube(150, 52, cape_fn, 'Cape'); drape(cp, np.repeat(np.clip(1 - np.linspace(0, 1, 52) / .06, 0, 1), 150), 30 if FAST else 52, bend=.4, stiff=20, wind=((.3, 1, .1), 40))
 def tear(o, n, m, depth, seed, slits):
     """裾を不揃いに縮め、裂け目を入れる。格子の並び (列n, 行m) は保つ"""

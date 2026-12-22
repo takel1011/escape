@@ -188,11 +188,15 @@ if 'hero' in sys.argv:
     arm = [x for x in b_.objects if x.type == 'ARMATURE'][0]; ps = [x for x in b_.objects if x.type == 'MESH' and x.parent == arm]; oar = [x for x in b_.objects if x.type == 'MESH' and x.name.startswith('Oar')]
     for x in [arm] + ps + oar:
         sc.collection.objects.link(x)
-        if x.type == 'MESH': a = x.data.color_attributes['Col']; q_ = np.empty(len(a.data) * 4); a.data.foreach_get('color', q_); q_ = q_.reshape(-1, 4); q_[:, :3] = np.clip(q_[:, :3] ** .74 * 1.45, 0, 1); a.data.foreach_set('color', q_.ravel())
+        if x.type == 'MESH': a = x.data.color_attributes['Col']; q_ = np.empty(len(a.data) * 4); a.data.foreach_get('color', q_); q_ = q_.reshape(-1, 4); q_[:, :3] = np.clip(q_[:, :3] ** 1., 0, 1); a.data.foreach_set('color', q_.ravel())
+    for x in ps:
+        if x.name.startswith('Hair'): x.visible_shadow = False      # 細い毛の影は頬を汚して見せるので落とさない
     act = [x for x in b_.actions if x.name.startswith('Walk')][0]; arm.animation_data_create(); arm.animation_data.action = act; arm.animation_data.action_slot = act.slots[0]; hp_ = PATH[2] * .45 + PATH[3] * .55; arm.location = (hp_[0], hp_[1], gz(*hp_) + .03); arm.rotation_euler = (0, 0, .35); sc.frame_set(6); bpy.context.view_layer.update(); E3 = ob.new('oar', None); sc.collection.objects.link(E3); hb = arm.pose.bones['Chest']; DD = hb.matrix.to_3x3() @ hb.bone.matrix_local.to_3x3().inverted(); E3.matrix_world = arm.matrix_world @ Matrix.Translation(hb.head + DD @ Vector((.02, .205, -.14))) @ (DD @ (Matrix.Rotation(.62, 3, 'Y') @ Matrix.Rotation(.10, 3, 'X'))).to_4x4()
     for x in oar: x.parent = E3
 W = next((int(a) for a in sys.argv[1:] if a.isdigit()), 900); H = int(W * .765); r = sc.render; r.engine = 'CYCLES'; sc.cycles.use_denoising = False; r.resolution_x, r.resolution_y = W, H; sc.view_settings.view_transform = 'Raw'; r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_depth = '32'; r.film_transparent = True; sc.cycles.max_bounces = 2
-cam = bpy.data.cameras.new('C'); cam.lens = 38; o = ob.new('C', cam); sc.collection.objects.link(o); sc.camera = o; o.location = (2.6, -20.4, 7.9); cam.clip_end = 600; o.rotation_euler = (A(.5, 0, 4.35) - A(*o.location)).tolist() and Vector((A(.5, 0, 4.35) - A(*o.location)).tolist()).to_track_quat('-Z', 'Y').to_euler()
+cam = bpy.data.cameras.new('C'); cam.lens = 38; o = ob.new('C', cam); sc.collection.objects.link(o); sc.camera = o; o.location = (2.6, -20.4, 7.9); cam.clip_end = 600; HP = A(*arm.location) if 'hero' in sys.argv else None; o.rotation_euler = (A(.5, 0, 4.35) - A(*o.location)).tolist() and Vector((A(.5, 0, 4.35) - A(*o.location)).tolist()).to_track_quat('-Z', 'Y').to_euler()
+if 'near' in sys.argv or 'face' in sys.argv:
+    hd_ = arm.matrix_world @ arm.pose.bones['Head'].head; tg_ = A(*hd_) + (A(0, 0, -.52) if 'near' in sys.argv else A(0, 0, .02)); D_ = 4.6 if 'near' in sys.argv else 1.25; cam.lens = 60; o.location = tg_ + nm(A(.42, -1, .10)) * D_; o.rotation_euler = Vector((tg_ - A(*o.location)).tolist()).to_track_quat('-Z', 'Y').to_euler()
 l = bpy.data.lights.new('S', 'SUN'); l.energy = math.pi; l.angle = .035; so = ob.new('S', l); so.rotation_euler = Vector(SUN.tolist()).to_track_quat('Z', 'Y').to_euler(); sc.collection.objects.link(so); wd = bpy.data.worlds.new('W'); sc.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (0, 0, 1, 1); wd.node_tree.nodes['Background'].inputs[1].default_value = 1
 def material(kind):
     m = bpy.data.materials.new(kind); m.use_nodes = True; n, k = m.node_tree.nodes, m.node_tree.links; n.remove(n['Principled BSDF']); out = n['Material Output']; at = n.new('ShaderNodeAttribute')
@@ -211,5 +215,5 @@ def shot(kind, spp):
     m = material(kind); m2 = leaflight() if kind == 'light' else m; wd.node_tree.nodes['Background'].inputs[1].default_value = 1 if kind == 'light' else 0
     for x in ob:
         if x.type == 'MESH': x.data.materials.clear(); x.data.materials.append(m2 if x.name == 'Leaves' else m)
-    sc.cycles.samples = spp; sc.cycles.use_denoising = kind == 'light'; r.filepath = OUT + f'/_{kind}.exr'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(r.filepath, check_existing=False); im.colorspace_settings.name = 'Non-Color'; a = np.empty(W * H * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(H, W, 4)[::-1]
-al, li, no, de = shot('albedo', 14), shot('light', 56), shot('normal', 6), shot('depth', 6); np.savez_compressed(OUT + '/home_pass.npz', al=al, li=li, no=no, de=de)
+    sc.cycles.samples = spp; sc.cycles.use_denoising = kind == 'light'; r.filepath = OUT + f'/_{kind}{len(sys.argv)}{sys.argv[-1]}.exr'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(r.filepath, check_existing=False); im.colorspace_settings.name = 'Non-Color'; a = np.empty(W * H * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(H, W, 4)[::-1]
+al, li, no, de = shot('albedo', 14), shot('light', 56), shot('normal', 6), shot('depth', 6); np.savez_compressed(OUT + '/' + ('near' if 'near' in sys.argv else 'face' if 'face' in sys.argv else 'home') + '_pass.npz', al=al, li=li, no=no, de=de)

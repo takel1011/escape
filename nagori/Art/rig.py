@@ -156,7 +156,7 @@ def ground(D, H, each=False):
     H = H.copy(); H[:, 2] -= smooth(lo, 5) if each else np.percentile(lo, 12); return H
 
 # ---- 揺れもの (Unity側 ClothChains.cs と同じ計算) ----
-CAPS = [('UpperLeg.L', .088, .072), ('LowerLeg.L', .072, .062), ('UpperLeg.R', .088, .072), ('LowerLeg.R', .072, .062)]
+CAPS = [('UpperLeg.L', .074, .060), ('LowerLeg.L', .060, .054), ('UpperLeg.R', .074, .060), ('LowerLeg.R', .060, .054)]
 def sim(D, X, cyc, vel):
     F = len(D); D = D.copy(); X = X.copy(); dt = 1 / 30 / 4; st = []
     for n, p, k in chains: ix = [I[f'{n}_{j}'] for j in range(k - 1)]; rest = np.vstack([head[ix], tail[ix[-1:]]]); st.append([n, I[p], ix, rest, None, None])
