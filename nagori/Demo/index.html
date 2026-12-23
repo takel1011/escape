@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>なごりの潮 体験版</title>
+<meta name="claude:search" content="Playable demo of an original storybook 3D adventure game, Nagori no Shio. The player walks a boy with an oar around a boat-roofed cottage on a seaside hill, rings a small bell to bring back the old sea, meets three blue ghosts and collects their names. Everything is drawn like pen and watercolour. Keyboard, touch and gamepad.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yomogi&family=Zen+Kurenaido&display=swap">
+<style>
+:root{color-scheme:light;--paper:#fbf2dd;--ink:#43303a;--sea:#2f7fa3;--red:#b8483a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100dvh;overflow:hidden;background:var(--paper);color:var(--ink);font:18px/1.7 "Zen Kurenaido","Yomogi","Hiragino Maru Gothic ProN",sans-serif;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid var(--sea);outline-offset:3px}
+.sk{background:var(--paper);border:2.5px solid var(--ink);border-radius:255px 18px 225px 16px/16px 225px 18px 255px}
+#title{position:fixed;inset:0;padding:clamp(20px,6vw,72px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;pointer-events:none}
+#title>*{pointer-events:auto}h1,h2{font:400 clamp(42px,5.6vw,64px)/1.1 "Yomogi","Zen Kurenaido",cursive;margin:0}
+#title p{margin:10px 0 24px;font-size:20px}
+.card{padding:26px clamp(22px,4vw,44px) 22px;background:#fbf2ddee;max-width:min(430px,100%)}.go{padding:12px 38px;font-size:22px;min-height:52px}.go:hover{background:#fff}
+#load{width:min(280px,80vw);padding:12px 18px}#load u{display:block;height:9px;border:2px solid var(--ink);border-radius:6px 3px 7px 4px;overflow:hidden}#bar{display:block;height:100%;background:var(--sea);transform:scaleX(0);transform-origin:left}
+#keys{margin-top:22px!important;font-size:15px!important;line-height:1.75}
+#ui>*{position:fixed}#goal{left:20px;top:18px;padding:5px 20px;max-width:calc(100vw - 150px)}#mute{right:20px;top:18px;padding:5px 16px;min-height:44px;font-size:15px}
+#tags{left:20px;top:74px;display:flex;gap:8px}#tags i{font-style:normal;width:40px;min-height:74px;padding:14px 0 6px;writing-mode:vertical-rl;display:flex;align-items:center;background:#ecca8d;border:2px solid var(--ink);border-radius:9px 6px 5px 8px/8px 9px 6px 5px;position:relative;line-height:36px}#tags i:empty{opacity:.35}#tags i::before{content:"";position:absolute;top:5px;left:14px;width:7px;height:7px;border:2px solid var(--ink);border-radius:50%}
+#hint{left:50%;bottom:36px;transform:translateX(-50%);padding:6px 26px;font-size:20px;white-space:nowrap}@media(hover:hover){#hint::before{content:"E ";color:var(--red)}}
+#say{left:50%;bottom:28px;transform:translateX(-50%);width:min(680px,calc(100vw - 28px));padding:18px 30px 20px;min-height:104px;font-size:20px;cursor:pointer;z-index:3}#who{position:absolute;top:-20px;left:26px;padding:0 16px;font-size:17px;background:#dcecf0}#line{margin:0;animation:in .5s}#say::after{content:"▼";position:absolute;right:26px;bottom:8px;font-size:13px;color:var(--red)}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+#mark{left:0;top:0;width:0;height:0;pointer-events:none}#mark svg{position:absolute;left:-17px;top:-34px}
+#stick{display:none;width:0;height:0;pointer-events:none}#stick::before{content:"";position:absolute;inset:-58px;width:116px;height:116px;border:2.5px solid var(--ink);border-radius:50% 47% 52% 48%;background:#fbf2dd66}#nub{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border:2.5px solid var(--ink);border-radius:48% 52% 47% 53%;background:var(--paper)}
+.tb{width:76px;height:76px;border:2.5px solid var(--ink);border-radius:50% 46% 53% 48%;background:#fbf2ddcc;font-size:17px;padding:0}#bHit{right:20px;bottom:112px}#bAct{right:92px;bottom:34px;opacity:.45}#bAct.on{opacity:1;background:#f6d58c}@media(hover:hover) and (pointer:fine){.tb{display:none}}@media(hover:none){#hint{bottom:210px}}
+#end{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;gap:14px;background:var(--paper)}#end p{margin:0}#end h2{font-size:clamp(40px,7vw,76px)}
+@media(max-width:600px){#say{padding:16px 20px 20px;font-size:18px}#goal{font-size:16px}#title{justify-content:flex-start}h1{font-size:46px}#title{padding:64px 18px}}@media(prefers-reduced-motion:reduce){#line{animation:none}}
+</style></head><body>
+<canvas id="c" aria-label="絵本のような丘の家を歩くゲーム画面"></canvas>
+<div id="ui" hidden>
+<div id="goal" class="sk" role="status" hidden></div><button id="mute" class="sk" aria-pressed="false">音 あり</button><div id="tags" hidden><i></i><i></i><i></i></div>
+<div id="mark" hidden><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#43303a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path fill="#f3b94e" d="M5 8c8-3 17-2 24 0-3 8-7 15-12 21C12 23 8 16 5 8z"/><path d="M11 12c4-1 8-1 12 0"/></svg></div>
+<div id="hint" class="sk" hidden></div><button id="bHit" class="tb">櫂をふる</button><button id="bAct" class="tb">はなす<br>しらべる</button><div id="stick"><div id="nub"></div></div>
+<div id="say" class="sk" aria-live="polite" hidden><span id="who" class="sk"></span><p id="line"></p></div>
+</div>
+<div id="title"><div class="sk card"><h1>なごりの潮</h1><p>海をなくした丘で、<br>名前をあずかる少年のおはなし。</p>
+<div id="load" class="sk">絵をひろげています <span id="pct">0%</span><u><b id="bar"></b></u></div><button id="go" class="sk go" hidden>はじめる</button>
+<p id="keys">歩く：矢印 / WASD<br>走る：Shift　話す：E　櫂をふる：スペース<br>見まわす：ドラッグ<br>スマホ：画面の左半分で移動</p></div></div>
+<div id="end" hidden><h2>なごりの潮</h2><p>名前は、潮にのって沖へ向かった。<br>つづきは、本編で。</p><button id="again" class="sk go">もう一度あそぶ</button></div>
+<script src="vendor/three.min.js"></script><script src="js/paint.js"></script><script src="js/load.js"></script><script src="js/sound.js"></script><script src="js/game.js"></script>
+</body></html>

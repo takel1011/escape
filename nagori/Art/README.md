@@ -19,3 +19,9 @@ Unity版に使う素材を、Blender (`pip install bpy==5.3.1`) のスクリプ�
 ## 使った素材
 - 人体: MakeHuman (CC0)
 - 動き: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+## 手描き仕上げと体験版
+- `boy.py` `motion.py`: 決まった主人公 (ペンの目)。骨・動き7種と、服の縫い目・しわ・模様のペン線
+- `sketch.py`: `inkwash.py` の代わりに使う手描き仕上げ。`sketch.py boya_pass.npz boya.png`
+- `export_demo.py land|boy|ghosts`: ブラウザ体験版 `../Demo/data/*.bin` を書き出す。`boy` の前に `PEN=2 boy.py` (遠目でも線が残る太さ)
+- `../Demo/`: 遊べる体験版 (three.js r160, MIT)。`python3 -m http.server` で開く。見た目と流れを確かめるためのもので、製品版は Unity で作る

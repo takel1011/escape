@@ -1,5 +1,6 @@
 """決まった主人公 (麻の服・ペンの目) を骨つきで作り、動きを付ける。
 boy.py [動き名...]  -> OUT/boy.pkl {parts, bones, clips}、確認用のコマ並べ boy_sheet.png"""
+import os
 from heroes import *
 import heroes_cast as HC_, motion as M, time
 class Boy(Hero):
@@ -20,12 +21,13 @@ class Boy(Hero):
             sam = lambda u, v: (lambda i, j, a, b: (C_[i, j] * (1 - a) * (1 - b) + C_[np.minimum(i + 1, m - 1), j] * a * (1 - b) + C_[i, np.minimum(j + 1, C_.shape[1] - 1)] * (1 - a) * b + C_[np.minimum(i + 1, m - 1), np.minimum(j + 1, C_.shape[1] - 1)] * a * b))(np.minimum(u.astype(int), m - 1), np.minimum(v.astype(int), C_.shape[1] - 1), (u - np.minimum(u.astype(int), m - 1))[:, None], (v - np.minimum(v.astype(int), C_.shape[1] - 1))[:, None])
             P = sam(u, v); e = .35; du = sam(np.clip(u + e, 0, m - 1), v) - sam(np.clip(u - e, 0, m - 1), v); dv = sam(u, (v + e) % k if close else np.clip(v + e, 0, k - 1)) - sam(u, (v - e) % k if close else np.clip(v - e, 0, k - 1)); N = nm(np.cross(du, dv)); ce = np.stack([np.interp(u, np.arange(m), G.mean(1)[:, i]) for i in range(3)], 1)
             N *= np.sign(((P - ce) * N).sum(1).mean() + 1e-12) if close or np.ptp(G[..., 0]) > .1 else np.sign(-N[:, 1].mean() + 1e-12); T = nm(np.gradient(P, axis=0)); B = nm(np.cross(N, T)); L = np.linalg.norm(np.diff(P, axis=0), axis=1).sum(); tt = t * L
-            P = P + B * (jit * (.0011 * np.sin(tt * 95 + f) + .0007 * np.sin(tt * 230 + 2 * f)) + (pas * tw))[:, None]; ww = w * (.55 + .45 * np.sin(np.clip(t * 1.0, 0, 1) * math.pi) ** .5) * (1 + .22 * np.sin(tt * 70 + f)) * (.62 if pas else 1); X = np.linspace(-.5, .5, 3)
+            P = P + B * (jit * (.0011 * np.sin(tt * 95 + f) + .0007 * np.sin(tt * 230 + 2 * f)) + (pas * tw))[:, None]; ww = w * (.55 + .45 * np.sin(np.clip(t * 1.0, 0, 1) * math.pi) ** .5) * (1 + .22 * np.sin(tt * 70 + f)) * (.62 if pas else 1); ww = ww * PEN; X = np.linspace(-.5, .5, 3)
             keep = s.log; s.log = None; Hero.grid(s, P[:, None] + B[:, None] * (X[None] * ww[:, None])[..., None] + N[:, None] * (off + .0003 * pas), C(col or INKC)); s.log = keep
     def hatch(s, g, t0, t1, a0, a1, n, w=.0021, col=None, slant=.05, cross=False):
         for i in range(n):
             f = (i + .5 + s.rg.uniform(-.25, .25)) / n; a = a0 + (a1 - a0) * f; q = s.rg.uniform(.0, .22) * (t1 - t0); s.ink(g, [(t0 + q, a - slant), (t1 - s.rg.uniform(0, .25) * (t1 - t0), a + slant)], w, col, n=12)
     def add(s, V, F, Co, N=None): super().add(V, F, Co, N); s.tags.setdefault(s.kind, []).append((s.tag, len(np.asarray(V).reshape(-1, 3))))
+PEN = float(os.environ.get('PEN', 1))   # ペンの太さ (体験版は遠目でも消えないよう太く)
 INKC, WAVE = '#4a342e', '#4f86b0'
 LN, IN, BR, RD, SK, RO = '#ecdfc4', '#6f8ca3', '#8a6242', '#b5604a', '#fbdcc0', '#b08a5a'
 SKZ, SKL, SKF, SKR = .672, .165, .52, (.106, .086)
@@ -78,7 +80,7 @@ def decorate(h):
     h.tag = 'Neck'; g = sel('Neck', 91)[0]; [h.ink(g, [(q0, b), (q0 + .14, b + .05), (q0 + U_(.22, .34), b + .02)], U_(.0026, .0036), '#6e2f28', n=36) for q0, b in ((U_(0, .7), U_(.05, .62)) for _ in range(20))]
     h.tag = 'Scarf'; [([h.ink(g, [(.05, .3), (.95, .35)], .0024, '#6e2f28'), h.ink(g, [(.80, .02), (.80, .98)], .0036, '#f3dcb8', n=14), h.ink(g, [(.88, .02), (.88, .98)], .0026, '#f3dcb8', n=14)]) for g in sel('Scarf', 14)]
     h.tag = 'Head'; h.kind = 'Eye'; dk = tuple(C('#8d6444') * .30)
-    for g in sel('Head', 16, 'Hair'):   # 髪の毛筋
+    for g in sel('Head', 16, 'Hair') if PEN < 1.5 else []:   # 髪の毛筋
         for q in range(R.choice((1, 2, 2, 3))): a = .25 + U_(-.16, .16); h.ink(g, [(U_(.05, .25), a), (.5, a + U_(-.03, .03)), (U_(.70, .93), .25)], U_(.0014, .0026), dk, n=16, jit=.4, off=.0010)
     h.kind = 'Body'; h.log = None
 def weights(h, B, V, kind, NC):
@@ -157,7 +159,7 @@ def main(want):
     curl(1.15)
     for n, a, b, dur in (('Attack1', .55, 2.05, .85), ('Attack2', 3.3, 4.4, .75), ('Attack3', 7.0, 8.4, 1.0)):
         if on(n): D, H, fps = M.retarget('02_07', a, b); D, H = M.resample(D, H, fps, dur); H[:, :2] -= H[0, :2]; clear(D, .06); finish(n, D, H, False, 0, True, True)
-    boy = dict(parts=parts, bones=B, head=hd, tail=M.tail, clips=clips); pickle.dump(boy, open(OUT + '/boy.pkl', 'wb')); return boy
+    boy = dict(parts=parts, bones=B, head=hd, tail=M.tail, clips=clips); pickle.dump(boy, open(OUT + ('/boy_demo.pkl' if PEN > 1.5 else '/boy.pkl'), 'wb')); return boy
 def sheet(boy, rows, n=8, yaw=62, out='boy_sheet.png', dist=1.):
     from PIL import Image; reset(); W, Hh = 300, 330; studio(W, Hh, 8); mt = mat('v', .85); im = Image.new('RGB', (W * n, Hh * len(rows))); bpy.ops.mesh.primitive_plane_add(size=20); pl = bpy.context.object; paint(pl, hexc('#8f8a7c')); pl.data.materials.append(mt)
     for r, c in enumerate(rows):
@@ -169,6 +171,6 @@ def sheet(boy, rows, n=8, yaw=62, out='boy_sheet.png', dist=1.):
     im.save(OUT + '/' + out)
 if __name__ == '__main__':
     if 'pose' in sys.argv:   # boy.py pose 動き名 コマ 出力名 : 1コマを hero_出力名.pkl へ (home.py で描く)
-        b = pickle.load(open(OUT + '/boy.pkl', 'rb')); i = sys.argv.index('pose'); c, f, o = sys.argv[i + 1:i + 4]; pickle.dump(posed(b, c, int(f)), open(OUT + f'/hero_{o}.pkl', 'wb')); sys.exit()
-    if 'sheet' in sys.argv: a = sys.argv; b = pickle.load(open(OUT + '/boy.pkl', 'rb')); sheet(b, a[4:], 6, float(a[2]), a[3])   # boy.py sheet 向き 出力名 動き名...
+        b = pickle.load(open(OUT + ('/boy_demo.pkl' if PEN > 1.5 else '/boy.pkl'), 'rb')); i = sys.argv.index('pose'); c, f, o = sys.argv[i + 1:i + 4]; pickle.dump(posed(b, c, int(f)), open(OUT + f'/hero_{o}.pkl', 'wb')); sys.exit()
+    if 'sheet' in sys.argv: a = sys.argv; b = pickle.load(open(OUT + ('/boy_demo.pkl' if PEN > 1.5 else '/boy.pkl'), 'rb')); sheet(b, a[4:], 6, float(a[2]), a[3])   # boy.py sheet 向き 出力名 動き名...
     else: main([x for x in sys.argv[1:] if x[0].isupper()])
