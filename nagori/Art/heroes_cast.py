@@ -139,7 +139,7 @@ def soboku(h, wear=0, eye='sea', hc='#8d6444', part=12):
     d = nm(A(-.04, .02, 1)); h.tube([g - d * .71, g + d * .32], .0115, '#a87a4c', 12, 14); h.loft([g + d * .28, g + d * .36, g + d * .46, g + d * .57, g + d * .60], [(.012, .012), (.034, .011), (.044, .009), (.036, .008), (.006, .002)], lambda T, A_: mixc(BASE(T, '#b98a58'), '#d9b98a', sm(.72, .74, T)), 26, 30, up=(0, -1, 0))
 from functools import partial as pt
 EYES = ('sea', 'dot', 'ember', 'drop', 'moon', 'wash')
-CAST = dict(shio=shio, nagi=nagi, yoru=yoru, kai=kai, sora=sora, kuro=kuro, **{f'plain{k + 1}': pt(soboku, wear=k, eye='sea', hc=('#8d6444', '#6b4a38', '#a47a50')[k], part=(12, -18, 24)[k]) for k in range(3)}, **{'eye_' + e: pt(soboku, eye=e) for e in EYES})
+CAST = dict(shio=shio, nagi=nagi, yoru=yoru, kai=kai, sora=sora, kuro=kuro, **{f'plain{k + 1}': pt(soboku, wear=k, eye='sea', hc=('#8d6444', '#6b4a38', '#a47a50')[k], part=(12, -18, 24)[k]) for k in range(3)}, **{'eye_' + e: pt(soboku, eye=e) for e in EYES}, **{f'{p}_{e}': pt(soboku, eye=f'{e}:{p}') for p in ('round', 'wide', 'tare') for e in EYES})
 
 def build(n): h = Hero(n); CAST[n](h); return h
 def finish(h):
