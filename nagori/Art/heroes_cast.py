@@ -121,8 +121,8 @@ def kuro(h):
 
 # ---- 素朴な少年。丸い顔、飾りの少ない麻の服、木の櫂。服3種 x 目6種 ----
 B2 = ((-55, -24, .044, .008), (-45, -12, .050, .010), (-31, -4, .052, .013), (-15, -2, .050, .014), (1, -5, .046, .013), (16, 0, .048, .014), (31, -4, .050, .013), (45, -12, .048, .010), (55, -24, .042, .008), (-24, 9, .050, .017), (8, 9, .050, .018), (36, 8, .046, .016))
-def soboku(h, wear=0, eye='sea', hc='#8d6444', part=12):
-    start(h, soft=eye, brow=tuple(np.array(C(hc)) * .55), browy=.0005, blush=.55, smile=.85); hair(h, hc, part, B2, (-42, 5), (-60, 11), .012, .024, 1.1, .0, .07); lock(h, ((30, 84, .004), (70, 82, .022), (130, 74, .042), (160, 62, .046)), .030, hc); pose(h, cnt(h), .06, .04, -.01)
+def soboku(h, wear=0, eye='sea', hc='#8d6444', part=12, slim=0):
+    start(h, soft=eye, slim=slim, brow=tuple(np.array(C(hc)) * .55), browy=.0005, blush=.22 if slim else .55, smile=.85); hair(h, hc, part, B2, (-42, 5), (-60, 11), .012, .024, 1.1, .0, .07); lock(h, ((30, 84, .004), (70, 82, .022), (130, 74, .042), (160, 62, .046)), .030, hc); pose(h, cnt(h), .06, .04, -.01)
     LN, IN, BR, OL, RD = '#ecdfc4', '#6f8ca3', '#8a6242', '#8c8a5e', '#b5604a'; pc = (IN, OL, '#8a7560')[wear]
     for sd, a, p, y in ((1, A(.074, -.018, .062), (.25, -1, 0), .28), (-1, A(-.070, .022, .062), (-.25, -1, 0), -.28)): leg(h, A(sd * .054, 0, .575), a, p, pc, (.076, .076, .066, .050), .8, .085, sd); foot(h, a, y, BR, '#553a2c', top=.105)
     torso(h, LN, 1.06, .60, .5); h.loft([(0, .004, .972), (0, .004, .945)], [(.050, .050), (.074, .060)], LN, 50, 8, .25, TAU - .25, th=.005)
@@ -139,7 +139,7 @@ def soboku(h, wear=0, eye='sea', hc='#8d6444', part=12):
     d = nm(A(-.04, .02, 1)); h.tube([g - d * .71, g + d * .32], .0115, '#a87a4c', 12, 14); h.loft([g + d * .28, g + d * .36, g + d * .46, g + d * .57, g + d * .60], [(.012, .012), (.034, .011), (.044, .009), (.036, .008), (.006, .002)], lambda T, A_: mixc(BASE(T, '#b98a58'), '#d9b98a', sm(.72, .74, T)), 26, 30, up=(0, -1, 0))
 from functools import partial as pt
 EYES = ('sea', 'dot', 'ember', 'drop', 'moon', 'wash')
-CAST = dict(shio=shio, nagi=nagi, yoru=yoru, kai=kai, sora=sora, kuro=kuro, **{f'plain{k + 1}': pt(soboku, wear=k, eye='sea', hc=('#8d6444', '#6b4a38', '#a47a50')[k], part=(12, -18, 24)[k]) for k in range(3)}, **{'eye_' + e: pt(soboku, eye=e) for e in EYES}, **{f'{p}_{e}': pt(soboku, eye=f'{e}:{p}') for p in ('round', 'wide', 'tare') for e in EYES})
+CAST = dict(shio=shio, nagi=nagi, yoru=yoru, kai=kai, sora=sora, kuro=kuro, **{f'plain{k + 1}': pt(soboku, wear=k, eye='sea', hc=('#8d6444', '#6b4a38', '#a47a50')[k], part=(12, -18, 24)[k]) for k in range(3)}, **{'eye_' + e: pt(soboku, eye=e) for e in EYES}, **{f'{p}_{e}': pt(soboku, eye=f'{e}:{p}') for p in ('round', 'wide', 'tare') for e in EYES}, **{f'te_{e}': pt(soboku, eye='d:' + e, slim=.62) for e in ('fude', 'pen', 'suisai', 'kire', 'hori', 'iro')})
 
 def build(n): h = Hero(n); CAST[n](h); return h
 def finish(h):

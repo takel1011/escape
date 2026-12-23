@@ -14,7 +14,7 @@ Unity版に使う素材を、Blender (`pip install bpy==5.3.1`) のスクリプ�
 
 候補6人: `heroes_cast.py [名前...]` → `home.py 1700 shio nagi yoru kai sora kuro` で並び、`home.py 760 shio tall` で全身、`home.py 720 shio face` で顔 → `inkwash.py`
 
-素朴な少年 (いまの方向): 服3種 `plain1..3`、目6種 `eye_sea eye_dot eye_ember eye_drop eye_moon eye_wash` (縦長)。目の形は `round_` まる / `wide_` 横長 / `tare_` たれ目 に替えられる (例 `wide_sea`)。使い方は同じ (`face zoom` で目に寄る)
+素朴な少年 (いまの方向): 服3種 `plain1..3`、目6種 `eye_sea eye_dot eye_ember eye_drop eye_moon eye_wash` (縦長)。目の形は `round_` まる / `wide_` 横長 / `tare_` たれ目 に替えられる (例 `wide_sea`)。手描きの目と少し細い顔: `te_fude te_pen te_suisai te_kire te_hori te_iro`。使い方は同じ (`face zoom` で目に寄る)
 
 ## 使った素材
 - 人体: MakeHuman (CC0)
