@@ -1,6 +1,6 @@
 """cloth.blend に髪・髭・目・靴・巻き布・帯・道具を足し、全体を塗って hero.blend にする"""
 from common import *
-from human import body, part, FACE
+from human import body, part, FACE, lips
 from mathutils.bvhtree import BVHTree
 import sys, bmesh
 random.seed(9); np.random.seed(9)
@@ -8,7 +8,8 @@ bpy.ops.wm.open_mainfile(filepath=OUT + '/cloth.blend'); sc = bpy.context.scene;
 sh, el, wr, hp, kn, an, nk, hd, wz, H = [K[k] for k in 'sh el wr hp kn an nk hd wz H'.split()]
 ob = bpy.data.objects; skin, tun, tr, sk, cp, cw, tl = [ob[n] for n in ('Skin', 'Coat', 'Trousers', 'Skirt', 'Cape', 'Cowl', 'ScarfTail')]
 for o in (skin, tun, tr, sk, cp, cw, tl): o.modifiers.clear()
-V, UV, G = body(face=FACE); J = lambda n: V[sorted({i for f in G['joint-' + n] for i, _ in f})].mean(0); eye, mou, jaw = J('l-eye'), J('mouth'), J('jaw')
+V, UV, G = body(face=FACE); J = lambda n: V[sorted({i for f in G['joint-' + n] for i, _ in f})].mean(0); eye, mou, jaw = J('l-eye'), lips(V), J('jaw'); nk, hd = J('neck'), J('head'); H = max(V[i, 2] for f in G['body'] for i, _ in f)
+bpy.data.objects.remove(skin); skin, _ = part(V, UV, G, ['body'], 'Skin')   # 顔だけ直した時も布はそのまま使う
 P = {}                                   # 名前 -> 色 (頂点, 4) 4つ目は素材: 0布 .25肌 .5革 .75金属 1髪・木
 def bv(*os):
     vs, fs, k = [], [], 0
@@ -29,16 +30,19 @@ mixc = lambda a, b, t: a * (1 - np.asarray(t).reshape(-1, 1)) + b * np.asarray(t
 Sk = bv(skin); near = lambda p: Sk.find_nearest(Vector(p))
 
 # ---- 肌: 服に隠れる所を消し、顔と手を細かくする ----
-cut(skin, lambda c: (c[:, 2] > nk[2] - .06) & (np.abs(c[:, 0]) < .2) | (np.abs(c[:, 0]) > el[0] + .06) & (c[:, 2] > hp[2] - .35)); sub(skin, 1); c = coords(skin); head = c[:, 2] > nk[2] - .02
+cut(skin, lambda c: (c[:, 2] > nk[2] - .06) & (np.abs(c[:, 0]) < .2) | (np.abs(c[:, 0]) > el[0] + .06) & (c[:, 2] > hp[2] - .35))
+c = coords(skin); ax = np.abs(c[:, 0]); eb = np.sqrt(((ax - eye[0]) / .026) ** 2 + ((c[:, 2] - eye[2]) / .017) ** 2); mb = np.sqrt((c[:, 0] / .026) ** 2 + ((c[:, 2] - mou[2]) / .011) ** 2); tipz = c[(ax < .01) & (c[:, 2] > mou[2] + .008) & (c[:, 2] < eye[2])]; tipz = tipz[np.argmin(tipz[:, 1])][2]; nb = np.sqrt((c[:, 0] / .017) ** 2 + ((c[:, 2] - tipz) / .013) ** 2)
+wv = sm(1., 1.5, eb) * sm(1.5, 2.6, mb) * sm(1.3, 2.0, nb) * (c[:, 1] < eye[1] + .06) * (c[:, 2] > mou[2] - .024) * (c[:, 2] < eye[2] + .06) * (ax < .09); g_ = skin.vertex_groups.new(name='sm'); [g_.add([i], float(w), 'REPLACE') for i, w in enumerate(wv) if w > 0]; m_ = skin.modifiers.new('s', 'SMOOTH'); m_.factor = .5; m_.iterations = 14; m_.vertex_group = 'sm'; apply_mods(skin); skin.vertex_groups.clear()   # 頬と額の凹凸をならす
+sub(skin, 1); c = coords(skin); head = c[:, 2] > nk[2] - .02
 pass; n1, n2, n3 = fbm(c, 14, 4, 1), fbm(c, 60, 3, 5), fbm(c, 170, 2, 9)
 s = np.tile(hexc('#f2c9a6'), (len(c), 1)) * (1 + .03 * n1 + .015 * n2)[:, None]; ax = np.abs(c[:, 0]); f = head * (c[:, 1] < hd[1]); g = lambda p, r: np.exp(-(((ax - p[0]) / r[0]) ** 2 + ((c[:, 1] - p[1]) / r[1]) ** 2 + ((c[:, 2] - p[2]) / r[2]) ** 2))
-nose = c[(ax < .01) & head][np.argmin(c[(ax < .01) & head][:, 1])]
+ax = np.abs(c[:, 0]); q = c[(ax < .01) & (c[:, 2] > mou[2] + .008) & (c[:, 2] < eye[2])]; nose = q[np.argmin(q[:, 1])]
 s = mixc(s, hexc('#ee9a80'), .35 * g(nose, (.014, .03, .016)) * f + .42 * g(eye + [.018, -.02, -.035], (.022, .04, .018)) * f); s = mixc(s, hexc('#c98d7c'), .22 * g(eye + [0, -.01, -.004], (.021, .04, .0135)) * f); s = mixc(s, hexc('#dd8f80'), .6 * g(mou + [0, -.02, 0], (.022, .05, .0055)) * f)
 jawm = f * (1 - sm(mou[2] + .010, mou[2] + .020, c[:, 2] - np.maximum(ax - .046, 0) * 2.2)) * (1 - g(nose + [0, .01, 0], (.013, .03, .012))) * sm(nk[2] + .015, nk[2] + .05, c[:, 2]) * (1 - .9 * g(mou + [0, -.02, 0], (.024, .05, .007))); jawm = jawm * 0
 scar = np.exp(-((c[:, 0] + .040 + (c[:, 2] - eye[2] + .03) * .42) / .0016) ** 2) * sm(eye[2] - .062, eye[2] - .054, c[:, 2]) * (1 - sm(eye[2] - .014, eye[2] - .008, c[:, 2])) * f; pass
-hz = lambda p: (p[..., 2] > eye[2] + .062 - .012 * np.minimum(np.abs(p[..., 0]) / .05, 1) ** 3 - np.clip(p[..., 1] - (eye[1] - .005), 0, .2) * 1.45)   # 生え際
-s = mixc(s, hexc('#7d675c'), .9 * hz(c) * head); hand = ax > wr[0] - .05; s = mixc(s, hexc('#b98566'), 0 * hand * np.clip(.25 + .7 * n2, 0, .6)); cols(skin, s, .25)
-ey, _ = part(V, UV, G, ['helper-l-eye', 'helper-r-eye'], 'Eye'); sub(ey, 2); c = coords(ey); e2 = np.where(c[:, :1] > 0, 1, -1) * [1, 0, 0] * eye[0] + [0, eye[1], eye[2]]; d = c - e2; d /= np.linalg.norm(d, axis=1)[:, None]; a = np.degrees(np.arccos(np.clip(d @ np.array([0, -.996, -.087]), -1, 1))); q = mixc(np.tile(hexc('#f6f2ea'), (len(c), 1)), hexc('#1b1713'), sm(33, 31, a)); q = mixc(q, hexc('#4f8f9c'), sm(30, 26, a) * .95); q = mixc(q, hexc('#050505'), sm(13, 11, a)); hl = np.degrees(np.arccos(np.clip(d @ nmv([-.24, -.93, .24]), -1, 1))); q = mixc(q, hexc('#ffffff'), sm(7, 5, hl)); cols(ey, q, .3)
+hz = lambda p: (p[..., 2] > eye[2] + .056 - .010 * np.minimum(np.abs(p[..., 0]) / .05, 1) ** 3 - np.clip(p[..., 1] - (eye[1] - .005), 0, .2) * 1.45)   # 生え際
+s = mixc(s, hexc('#5a4844'), .92 * hz(c) * head); hand = ax > wr[0] - .05; s = mixc(s, hexc('#b98566'), 0 * hand * np.clip(.25 + .7 * n2, 0, .6)); cols(skin, s, .25)
+ey, _ = part(V, UV, G, ['helper-l-eye', 'helper-r-eye'], 'Eye'); sub(ey, 2); c = coords(ey); e2 = np.where(c[:, :1] > 0, 1, -1) * [1, 0, 0] * eye[0] + [0, eye[1], eye[2]]; d = (c - e2) * [1, 1, .78]; d /= np.linalg.norm(d, axis=1)[:, None]; a = np.degrees(np.arccos(np.clip(d @ np.array([0, -.996, -.087]), -1, 1))); q = mixc(np.tile(hexc('#f6f2ea'), (len(c), 1)), hexc('#1b1713'), sm(39, 37, a)); q = mixc(q, hexc('#4b8794'), sm(36, 32, a) * .95); q = mixc(q, hexc('#1c3238'), .85 * sm(37, 35, a) * sm(-.05, .28, d[:, 2])); q = mixc(q, hexc('#050505'), sm(14, 12, a)); hl = np.degrees(np.arccos(np.clip(d @ nmv([-.24, -.93, .24]), -1, 1))); q = mixc(q, hexc('#ffffff'), sm(7, 5, hl)); cols(ey, q, .3)
 
 # ---- 毛: 先細りの細い板を束ねる ----
 hv, hf, hc = [], [], []
@@ -47,52 +51,59 @@ def strand(pts, w, col, flat=None):
     for i, p in enumerate(pts):
         n = flat[i] if flat is not None else p - hd; b = np.cross(tg[i], n); b /= np.linalg.norm(b) + 1e-9; t = i / (L - 1); r = w * min(1, 1.5 - 1.5 * t) * min(1, .45 + t * 4) * .5; hv.extend([p - b * r, p + b * r]); hc.extend([col * (.6 + .5 * t)] * 2)
         if i: q = k0 + i * 2; hf.append([q - 2, q - 1, q + 1, q])
-hcol = lambda: mixc(hexc('#a97c5c')[None], hexc('#f0cda0'), [np.clip(random.gauss(.35, .16), 0, .9)])[0] * random.uniform(.94, 1.06)
+hcol = lambda: mixc(hexc('#6e5146')[None], hexc('#c39d80'), [np.clip(random.gauss(.32, .14), 0, .9)])[0] * random.uniform(.94, 1.06)
 tie = np.array(near([0, .4, hd[2] + .015])[0]) + [0, .012, 0]; c = coords(skin); nor = np.empty(len(c) * 3); skin.data.vertices.foreach_get('normal', nor); nor = nor.reshape(-1, 3); roots = np.where(hz(c) & (c[:, 2] > nk[2] + .035) & (ax < .11))[0]
 top = c[head][:, 2].max(); whorl = np.array(near([.018, hd[1] + .055, top + .1])[0])
-def lock(pts, fl, w, th, col):
-    """先の細い、ふっくらした毛束。断面は平たい菱形"""
-    k0 = len(hv); L = len(pts); tg = np.gradient(pts, axis=0); M = 6
+def lock(pts, fl, w, th, col, tip=1.5):
+    """根元は細く、中ほどでふくらみ、鋭い先で終わる毛束"""
+    k0 = len(hv); L = len(pts); tg = np.gradient(pts, axis=0); M = 8
     for i, p in enumerate(pts):
-        n = fl[i] - tg[i] * fl[i].dot(tg[i]) / (tg[i].dot(tg[i]) + 1e-12); n /= np.linalg.norm(n) + 1e-9; b = np.cross(tg[i], n); b /= np.linalg.norm(b) + 1e-9; t = i / (L - 1); r = min(1, .55 + t * 2.2) * (1 - max(0, (t - .45) / .55) ** 1.7) + .015
-        for k in range(M): a = k / M * math.tau; x, y = math.cos(a), math.sin(a); hv.append(p + b * x * w * .5 * r + n * y * th * .5 * r); hc.append(col * (.74 + .20 * t + .12 * max(y, 0) + .16 * math.exp(-((t - .38) / .12) ** 2)))
+        n = fl[i] - tg[i] * fl[i].dot(tg[i]) / (tg[i].dot(tg[i]) + 1e-12); n /= np.linalg.norm(n) + 1e-9; b = np.cross(tg[i], n); b /= np.linalg.norm(b) + 1e-9; t = i / (L - 1); r = min(1, .5 + t * 1.6) * (1 - max(0, (t - .35) / .65) ** tip) + .012
+        for k in range(M): a = k / M * math.tau; x, y = math.cos(a), math.sin(a); hv.append(p + b * x * w * .5 * r + n * (y * th * .5 - x * x * w * .10) * r); hc.append(col * (.72 + .16 * t + .14 * max(y, 0) + .26 * math.exp(-((t - .36) / .09) ** 2) * (y > -.1)))
         if i: q = k0 + (i - 1) * M; hf.extend([[q + k, q + (k + 1) % M, q + M + (k + 1) % M, q + M + k] for k in range(M)])
-def flow(p0, n0, zt_, sd_, lift):
-    """つむじから頭に沿って流し、狙った高さで毛先を揃える"""
-    p = p0.copy(); pts = [p.copy()]; fl = [n0]; dr = None; st = .008; flk = random.uniform(-.12, .20) if p0[1] > hd[1] - .03 else random.uniform(0, .25); fr = p0[1] < hd[1] - .03
-    for i in range(34):
-        l, n, _, _ = near(p); l, n = np.array(l), np.array(n); a = p - whorl; a = a / (np.linalg.norm(a) + 1e-6); t = min(1, i / 16); g_ = np.array([((.58 if p0[0] > -.022 else -.48) if fr else .06) + .10 * math.sin(sd_ * 5), -.18 if fr else .04, -1.]); d_ = a * (.9 - .6 * t) + g_ * (.3 + .8 * t) + np.array([math.sin(sd_ * 9), math.cos(sd_ * 7), 0]) * .10
-        d_ -= n * min(d_.dot(n), 0); d_ = nmv(d_) + n * flk * sm(9, 17, i); dr = d_ if dr is None else nmv(dr * .6 + d_ * .4); p = p + dr * st; l, n, _, _ = near(p); l, n = np.array(l), np.array(n); h_ = (p - l).dot(n); want = .004 + lift * math.sin(min(i / 18, 1) * math.pi * .62)
-        if h_ < want: p = l + n * want
-        pts.append(p.copy()); fl.append(n)
-        if p[2] < zt_: break
-    pts, fl = np.array(pts), np.array(fl); u = np.linspace(0, len(pts) - 1, 12); k = np.minimum(u.astype(int), len(pts) - 2); f = (u - k)[:, None]; return pts[k] * (1 - f) + pts[k + 1] * f, fl[k]
-gi = [roots[0]]; pool = np.random.choice(roots, 5000)
-for r in pool:
-    if len(gi) < 330 and np.linalg.norm(c[gi] - c[r], axis=1).min() > .0095: gi.append(r)
-for r in gi:
-    p = c[r]; k_ = random.uniform(0, 1); front = p[1] < hd[1] - .02
-    zt_ = eye[2] + (.022 + .016 * k_ if abs(p[0]) < .046 else -.034 + .03 * k_) if front else (nk[2] + .035 + .03 * k_)
-    pts, fl = flow(p, nor[r], zt_, r * .37, random.uniform(.012, .030)); col = hcol(); L_ = np.linalg.norm(np.diff(pts, axis=0), axis=1).sum()
-    if L_ < .02 or ((np.abs(pts[:, 0]) < .044) & (pts[:, 2] < eye[2] + .006) & (pts[:, 1] < hd[1] - .02)).any(): continue
-    lock(pts, fl, random.uniform(.015, .029), .0085, col)
-    for _ in range(2): o_ = np.random.normal(0, .0028, 3); t = np.linspace(0, 1, 12)[:, None]; strand(pts + fl * .0042 + o_ * (1 - .5 * t), random.uniform(.0014, .0026), col * random.uniform(1.0, 1.22), fl)
-for i in range(16):   # うなじで小さく結んだ後ろ髪
-    a = i / 16 * math.tau * 3; l = random.uniform(.07, .115); o0 = np.array([math.cos(a), 0, math.sin(a)]) * (.002 + .004 * (i % 3) / 2); P_ = np.array([tie + o0 * (1 + 1.6 * math.sin(t * 2.4)) + np.array([.012 * t * t, .040 * math.sin(t * 1.7), .010 * math.sin(t * 3) - l * t ** 1.3]) for t in np.linspace(0, 1, 9)]); lock(P_, np.tile([math.cos(a), .3, math.sin(a)], (9, 1)), .011, .006, hcol())
+# 頭を楕円体とみなし、向き (方位 th: 0=正面 +=本人の左, 高さ ph) で毛束の道を決める
+hs = c[head & (c[:, 2] > eye[2])]; ce = np.array([0, (hs[:, 1].min() + hs[:, 1].max()) / 2, eye[2] + .012]); ra = np.array([np.abs(hs[hs[:, 2] > eye[2] + .03][:, 0]).max(), (hs[:, 1].max() - hs[:, 1].min()) / 2 - .002, top - ce[2]])
+def dirv(th, ph): th, ph = math.radians(th), math.radians(ph); return np.array([math.sin(th) * math.cos(ph), -math.cos(th) * math.cos(ph), math.sin(ph)])
+def path(ctrl, N=14):
+    """ctrl: (方位, 高さ, 浮き) を3〜4点。向きの上でベジェ曲線を引く"""
+    P_, F_ = [], []; D_ = [dirv(a, b) for a, b, _ in ctrl]; O_ = [o for _, _, o in ctrl]; m = len(ctrl) - 1
+    for t in np.linspace(0, 1, N):
+        B_ = [math.comb(m, k) * t ** k * (1 - t) ** (m - k) for k in range(m + 1)]; v = nmv(sum(b * q for b, q in zip(B_, D_))); o = sum(b * q for b, q in zip(B_, O_)); r = 1 / np.linalg.norm(v / ra); h = Sk.ray_cast(Vector(ce + v * .4), Vector(-v), .4); kb = float(sm(.05, -.45, v[2]) * sm(-.35, .15, v[1])) if h[0] else 0; r = r * (1 - kb) + (min(r, .4 - h[3] + .004) if h[0] else r) * kb; P_.append(ce + v * (r + o)); F_.append(v)
+    return np.array(P_), np.array(F_)
+U_ = random.uniform; PART = 24          # 分け目は本人の左寄り
+def put(ctrl, w, th=.008, col=None, tip=1.5, fine=2):
+    P_, F_ = path(ctrl); col = hcol() if col is None else col; lock(P_, F_, w, th, col, tip)
+    for _ in range(fine): o_ = U_(-.35, .35) * w; b = np.cross(np.gradient(P_, axis=0), F_); b /= np.linalg.norm(b, axis=1)[:, None]; strand((P_ + b * o_ * np.linspace(1, .1, 14)[:, None] + F_ * th * .42)[1:], U_(.0014, .0024), col * U_(.80, 1.28), F_[1:])
+for ring_, (p0, p1, o1, n_) in enumerate(((52, -56, .012, 21), (64, -34, .016, 19), (76, -10, .026, 15))):   # 後ろ: 襟足は長く首に沿い、上ほど短く重なる
+    for i in range(n_):
+        th = 92 + (176 * (i + .5 + U_(-.25, .25)) / n_); e = abs(th - 180) / 88; put(((th * .4 + 108, p0 + 14, .003), (th, p0 * .5 + 8, .016 + .004 * ring_), (th + U_(-5, 5), p1 + 16 * e + 18, o1 + .002), (th + U_(-12, 12), p1 + 16 * e + U_(-7, 7), o1 + U_(0, .010))), U_(.022, .032), .009)
+for sd in (-1, 1):                      # 横: 耳にかかり、頬の線に沿って内へ入る
+    for lay, (n_, pe, o_) in enumerate(((8, -44, .004), (7, -30, .013), (6, -12, .022))):
+        for i in range(n_):
+            th = sd * (50 + 50 * (i + .5) / n_ + U_(-3, 3)); s0 = PART + sd * (14 + 22 * i / n_); put(((s0, 74 - 4 * lay, .004), (th * .9, 42, .017 + .003 * lay), (th, pe * .3, o_ + .008), (th + sd * U_(-3, 9), pe + 16 * (i / n_ - .5) * -1 + U_(-7, 7), o_ + U_(-.003, .010))), U_(.018, .026), .008)
+# 前髪: 分け目から大きく流し、額と眉をのぞかせる。(終わりの方位, 高さ, 太さ, 浮き)
+for e_, h_, w_, o_ in ((-54, -30, .024, .008), (-46, -20, .027, .012), (-36, -9, .028, .016), (-26, -2, .027, .018), (-15, -7, .021, .017), (-6, -14, .015, .015), (-40, 4, .026, .022), (-20, 7, .024, .022), (-7, 3, .022, .020), (2, -2, .019, .017)):
+    put(((PART - 6 + U_(-3, 3), 76, .006), (PART * .4 + e_ * .30, 60, .030), (e_ * .66 + 4, 32, o_ + .012), (e_, h_, o_ - .006)), w_, .009, tip=1.9, fine=3)
+for e_, h_, w_, o_ in ((56, -30, .024, .008), (48, -18, .027, .013), (39, -7, .026, .017), (29, 0, .024, .018), (20, 3, .020, .017), (50, 3, .025, .022), (33, 11, .023, .022)):
+    put(((PART + 2 + U_(-3, 3), 76, .006), (PART + (e_ - PART) * .25, 60, .027), (PART + (e_ - PART) * .8 - 2, 32, o_ + .011), (e_, h_, o_ - .006)), w_, .009, tip=1.9, fine=3)
+for th, ph, o_ in ((-60, 38, .026), (-100, 30, .028), (-140, 32, .030), (180, 34, .032), (140, 30, .030), (100, 32, .027), (62, 36, .024), (-30, 40, .024), (-80, 52, .024), (120, 52, .024), (-160, 54, .024)): put(((PART + (th - PART) * .15, 84, .004), (th * .8, 68, .018), (th, ph + 14, o_), (th + U_(-6, 6), ph - U_(4, 14), o_ + .004)), U_(.022, .028), .009)   # 頭頂の動き
+put(((150, 84, .004), (120, 80, .012), (60, 82, .018), (20, 74, .017)), .009, .005); put(((-160, 82, .004), (-150, 74, .022), (-120, 66, .032), (-100, 56, .030)), .010, .005)
 Te = bv(skin, ey); ns_ = len(skin.data.polygons); inkc = hexc('#4a322e')
 for sd in (-1, 1):                     # まつ毛の線と、細い眉
     ed_ = []
-    for x in np.linspace(-.019, .021, 15):
-        X = sd * (eye[0] + x); z = eye[2] + .024; prev = None
+    for x in np.linspace(-.024, .027, 19):
+        X = sd * (eye[0] + x); z = eye[2] + .030; prev = None
         while z > eye[2] - .02:
             h = Te.ray_cast(Vector((X, eye[1] - .15, z)), Vector((0, 1, 0)))
             if h[0] and h[2] >= ns_: ed_.append(np.array(prev if prev is not None else h[0]) + [0, -.0009, .0002]); break
             prev = h[0]; z -= .0004
-    if len(ed_) > 5: ed_ = np.array(ed_); ed_[1:-1] = (ed_[:-2] + ed_[1:-1] + ed_[2:]) / 3; ed_ = np.concatenate([ed_, [ed_[-1] + [sd * .003, .001, -.0008]]]); strand(ed_, .0040, inkc * 1.1, np.tile([0., -1., .15], (len(ed_), 1)))
-    for q_ in range(3):
-        br = []
-        for t in np.linspace(0, 1, 9): X = sd * (eye[0] - .017 + .038 * t); Z = eye[2] + .0235 + .0022 * math.sin(t * 2.6) - .0062 * t + (q_ - 1) * .0012 * (1 - t); l0, n, _, _ = near([X, eye[1] - .05, Z]); br.append(np.array(l0) + np.array(n) * .0012)
-        strand(br, .0026, hexc('#7a5444') * 1.1, np.tile([0., -1., 0.], (9, 1)))
+    if len(ed_) > 5: ed_ = np.array(ed_); ed_[1:-1] = (ed_[:-2] + ed_[1:-1] + ed_[2:]) / 3; ed_ = np.concatenate([ed_, [ed_[-1] + [sd * .0045, .001, .0016]]]); strand(ed_ - [0, 0, .0009], .0068, inkc * .8, np.tile([0., -1., .15], (len(ed_), 1)))
+    br = []
+    for t in np.linspace(0, 1, 11): X = sd * (eye[0] - .019 + .042 * t); Z = eye[2] + .0218 + .0052 * math.sin(t * 2.0) + .0002 * t; h = Te.ray_cast(Vector((X, eye[1] - .15, Z)), Vector((0, 1, 0))); br.append(np.array(h[0]) + [0, -.0014, 0])
+    br = np.array(br); br[1:-1] = (br[:-2] + br[1:-1] + br[2:]) / 3; strand(br, .0052, hexc('#6d5450') * 1.1, np.tile([0., -1., 0.], (11, 1)))
+zs = [(Te.ray_cast(Vector((0, mou[1] - .12, mou[2] + dz)), Vector((0, 1, 0)))[0][1], dz) for dz in np.linspace(-.005, .005, 41)]; mz = mou[2] + max(zs)[1]; mo_ = []
+for x in np.linspace(-.0135, .0135, 13): z = mz + .0008 * math.cos(x / .0135 * math.pi) - .0004; h = min(Te.ray_cast(Vector((x, mou[1] - .12, z + dz)), Vector((0, 1, 0)))[0][1] for dz in (-.002, 0, .002)); mo_.append([x, h - .0004, z])   # 閉じた口の線
+strand(np.array(mo_), .0019, hexc('#a45a50'), np.tile([0., -1., 0.], (13, 1)))
 hair = mesh('Hair', hv, hf); cols(hair, np.array(hc), 1)
 
 # ---- 靴と巻き布 ----
@@ -203,5 +214,5 @@ def look(rough): m = mat('v', rough); return m
 ms = {0: look(.95), .25: look(.5), .5: look(.55), .75: look(.4), 1: look(.6), .3: look(.12)}; ms[.75].node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = .7
 for o in allo + O: o.data.materials.append(ms[min(ms, key=lambda k: abs(k - P[o.name][0, 3]))]); o.data.shade_smooth()
 for o in O: o.location = (-.62, -.05, .95)
-studio(560, 900, 24); S = [((0, 0, .95), 4.5, 20, 4, 78), ((0, 0, .95), 4.5, 200, 4, 78), ((0, 0, H - .14), 1.05, 24, 2, 85)]; w = [int(a) for a in sys.argv[1:] if a.isdigit()] or range(3)
+studio(560, 900, 24); S = [((0, 0, .95), 4.5, 20, 4, 78), ((0, 0, .95), 4.5, 200, 4, 78), ((0, 0, H - .14), 1.05, 24, 2, 85), ((0, 0, H - .14), 1.05, 0, 0, 85), ((0, 0, H - .14), 1.05, 100, 4, 85), ((0, 0, H - .14), 1.05, 180, 4, 85)]; w = [int(a) for a in sys.argv[1:] if a.isdigit()] or range(3)
 for i in w: shoot(f'd{i}.png', *S[i])

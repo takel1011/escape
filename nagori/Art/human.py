@@ -19,7 +19,7 @@ def target(V, name, w):
         if ln[0] in '#\n': continue
         i, x, y, z = ln.split()[:4]; V[int(i)] += w * np.array([float(x), float(y), float(z)])
 
-def body(child=1.0, race=(('asian', .55), ('caucasian', .45)), muscle=.1, thin=.55, tall=.42, ideal=.5, face=()):
+def _body(child=1.0, race=(('asian', .40), ('caucasian', .60)), muscle=.1, thin=.55, tall=.42, ideal=.5, face=()):
     """child 0=青年 1=子ども, muscle 0=並 1=最大, thin 0=並 1=最も細い"""
     V, UV, G = base()
     for a, wa in (('young', 1 - child), ('child', child)):
@@ -33,10 +33,33 @@ def body(child=1.0, race=(('asian', .55), ('caucasian', .45)), muscle=.1, thin=.
     V = np.stack([V[:, 0], -V[:, 2], V[:, 1]], 1) / 10     # メートル、Zが上、正面は-Y
     V[:, 2] -= min(V[i, 2] for f in G['body'] for i, _ in f); return V, UV, G
 
-# 整った顔の少年: 目はやや大きく、鼻と口は小さく、頬に少し丸み。目尻と口角だけがわずかに下がる
-FACE = [('head/head-oval', .30), ('head/head-age-decr', .35), ('head/head-scale-horiz-incr', .20), ('head/head-scale-depth-incr', .20), ('head/head-scale-vert-incr', .15), ('cheek/*-cheek-volume-incr', .15), ('chin/chin-triangle', .35), ('chin/chin-width-decr', .30), ('chin/chin-height-decr', .20), ('chin/chin-jaw-drop-decr', .20),
-  ('nose/nose-scale-horiz-decr', .45), ('nose/nose-scale-vert-decr', .20), ('nose/nose-volume-decr', .30), ('nose/nose-point-up', .15), ('nose/nose-nostrils-width-decr', .30),
-  ('eyes/*-eye-scale-incr', 1.0), ('eyes/*-eye-height2-incr', .55), ('eyes/*-eye-height1-incr', .25), ('eyes/*-eye-height3-incr', .25), ('eyes/*-eye-corner2-down', .15), ('eyes/*-eye-bag-decr', .50), ('mouth/mouth-angles-up', .10), ('mouth/mouth-scale-horiz-decr', .50), ('neck/neck-scale-horiz-decr', .25)]
+def body(face=(), head=.72, **k):
+    """体は12歳、頭だけ少し年上の骨格 (head: 0=青年 1=子ども) にして、首でなめらかにつなぐ"""
+    V, UV, G = _body(face=face, **k); U, _, _ = _body(child=head, face=face); jn = lambda X: X[sorted({i for f in G['joint-neck'] for i, _ in f})].mean(0); top = lambda X: max(X[i, 2] for f in G['body'] for i, _ in f)
+    a, b = jn(V), jn(U); s = (top(V) - a[2]) / (top(U) - b[2]); Q = (U - b) * s + a; w = sm(a[2] - .005, a[2] + .05, V[:, 2]) * (np.abs(V[:, 0]) < .14); return sculpt(V + (Q - V) * w[:, None], G), UV, G
+
+def lips(V):
+    """唇の合わせ目。素材の joint-mouth は口の奥で、実際の唇より上にある"""
+    r = []
+    for q in ('upper', 'lower'):
+        A = np.array([[float(k) for k in l.split()[:4]] for l in open(f'{MH}/targets/mouth/mouth-{q}lip-volume-incr.target') if l[0] not in '#\n']); w = np.linalg.norm(A[:, 1:], axis=1); r.append((V[A[:, 0].astype(int)] * w[:, None]).sum(0) / w.sum())
+    return (r[0] + r[1]) / 2 * [0, 1, 1]
+EYE, JAW = (1.26, 1.36), .20
+def sculpt(V, G):
+    """絵としての顔立ちに彫る: 顎を細く、目を縦に大きく、鼻を小さく、鼻の下を短く"""
+    V = V.copy(); J = lambda n: V[sorted({i for f in G['joint-' + n] for i, _ in f})].mean(0); e, m, n = J('l-eye'), lips(V), J('neck'); hd = (np.abs(V[:, 0]) < .13) * sm(n[2] - .01, n[2] + .03, V[:, 2]); fr = 1 - sm(e[1] + .05, e[1] + .11, V[:, 1])
+    x, y, z = V.T; ch = m[2] - .030
+    t = sm(e[2] + .005, ch, z) * hd * (1 - .75 * sm(e[1] + .055, e[1] + .115, y)); V[:, 0] = x * (1 - JAW * t); x = V[:, 0]                          # 顎へ向けて細く
+    for sd in (-1, 1):                                                                 # 目
+        dx, dz = x - sd * e[0], z - e[2]; r = np.sqrt((dx / .030) ** 2 + (dz / .024) ** 2 + (np.maximum(y - e[1] - .012, 0) / .02) ** 2); w = (1 - sm(.6, 2.1, r)) * hd; V[:, 0] += dx * (EYE[0] - 1) * w; V[:, 2] += dz * (EYE[1] - 1) * w
+    x, y, z = V.T; nz = np.exp(-(x / .017) ** 2) * sm(m[2] + .009, m[2] + .018, z) * (1 - sm(e[2] - .002, e[2] + .014, z)) * hd * fr; ny = y[(np.abs(x) < .012) & (z > e[2] - .005) & (z < e[2] + .005) & (hd > .5)].min(); V[:, 1] += np.maximum(ny - y, 0) * .28 * nz; V[:, 0] *= 1 - .20 * nz   # 鼻
+    k = (1 - sm(m[2] + .008, e[2] - .012, z)) * hd * fr; V[:, 2] += .0050 * k                      # 鼻の下から顎を引き上げ、幼さを残す
+    return V
+
+# 整った顔の少年: 卵形の輪郭に細い顎、切れ長で大きめの目、通った細い鼻筋、小さな口
+FACE = [('head/head-oval', .55), ('head/head-scale-horiz-decr', .15), ('chin/chin-triangle', .55), ('chin/chin-width-decr', .45), ('chin/chin-jaw-drop-decr', .30), ('chin/chin-prominent-incr', .10),
+  ('nose/nose-scale-horiz-decr', .60), ('nose/nose-volume-decr', .30), ('nose/nose-nostrils-width-decr', .50), ('nose/nose-point-width-decr', .50), ('nose/nose-scale-vert-decr', .15), ('nose/nose-point-up', .10), ('nose/nose-hump-decr', .2),
+  ('eyes/*-eye-scale-incr', .95), ('eyes/*-eye-height2-incr', .15), ('eyes/*-eye-corner2-up', .20), ('eyes/*-eye-bag-decr', .50), ('mouth/mouth-scale-horiz-decr', .55), ('mouth/mouth-upperlip-volume-decr', .10), ('neck/neck-scale-horiz-decr', .25)]
 
 def part(V, UV, G, names, name):
     F = [f for n in names for f in G[n]]; ids = sorted({i for f in F for i, _ in f}); m = {v: k for k, v in enumerate(ids)}
