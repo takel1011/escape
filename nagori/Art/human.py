@@ -36,7 +36,7 @@ def _body(child=1.0, race=(('asian', .40), ('caucasian', .60)), muscle=.1, thin=
 def body(face=(), head=.72, **k):
     """体は12歳、頭だけ少し年上の骨格 (head: 0=青年 1=子ども) にして、首でなめらかにつなぐ"""
     V, UV, G = _body(face=face, **k); U, _, _ = _body(child=head, face=face); jn = lambda X: X[sorted({i for f in G['joint-neck'] for i, _ in f})].mean(0); top = lambda X: max(X[i, 2] for f in G['body'] for i, _ in f)
-    a, b = jn(V), jn(U); s = (top(V) - a[2]) / (top(U) - b[2]); Q = (U - b) * s + a; w = sm(a[2] - .005, a[2] + .05, V[:, 2]) * (np.abs(V[:, 0]) < .14); return sculpt(V + (Q - V) * w[:, None], G), UV, G
+    a, b = jn(V), jn(U); s = 1.08 * (top(V) - a[2]) / (top(U) - b[2]); Q = (U - b) * s + a; w = sm(a[2] - .005, a[2] + .05, V[:, 2]) * (np.abs(V[:, 0]) < .14); return sculpt(V + (Q - V) * w[:, None], G), UV, G
 
 def lips(V):
     """唇の合わせ目。素材の joint-mouth は口の奥で、実際の唇より上にある"""
@@ -44,7 +44,7 @@ def lips(V):
     for q in ('upper', 'lower'):
         A = np.array([[float(k) for k in l.split()[:4]] for l in open(f'{MH}/targets/mouth/mouth-{q}lip-volume-incr.target') if l[0] not in '#\n']); w = np.linalg.norm(A[:, 1:], axis=1); r.append((V[A[:, 0].astype(int)] * w[:, None]).sum(0) / w.sum())
     return (r[0] + r[1]) / 2 * [0, 1, 1]
-EYE, JAW = (1.26, 1.36), .20
+EYE, JAW = (1.0, 1.0), .24
 def sculpt(V, G):
     """絵としての顔立ちに彫る: 顎を細く、目を縦に大きく、鼻を小さく、鼻の下を短く"""
     V = V.copy(); J = lambda n: V[sorted({i for f in G['joint-' + n] for i, _ in f})].mean(0); e, m, n = J('l-eye'), lips(V), J('neck'); hd = (np.abs(V[:, 0]) < .13) * sm(n[2] - .01, n[2] + .03, V[:, 2]); fr = 1 - sm(e[1] + .05, e[1] + .11, V[:, 1])
@@ -53,7 +53,7 @@ def sculpt(V, G):
     for sd in (-1, 1):                                                                 # 目
         dx, dz = x - sd * e[0], z - e[2]; r = np.sqrt((dx / .030) ** 2 + (dz / .024) ** 2 + (np.maximum(y - e[1] - .012, 0) / .02) ** 2); w = (1 - sm(.6, 2.1, r)) * hd; V[:, 0] += dx * (EYE[0] - 1) * w; V[:, 2] += dz * (EYE[1] - 1) * w
     x, y, z = V.T; nz = np.exp(-(x / .017) ** 2) * sm(m[2] + .009, m[2] + .018, z) * (1 - sm(e[2] - .002, e[2] + .014, z)) * hd * fr; ny = y[(np.abs(x) < .012) & (z > e[2] - .005) & (z < e[2] + .005) & (hd > .5)].min(); V[:, 1] += np.maximum(ny - y, 0) * .28 * nz; V[:, 0] *= 1 - .20 * nz   # 鼻
-    k = (1 - sm(m[2] + .008, e[2] - .012, z)) * hd * fr; V[:, 2] += .0050 * k                      # 鼻の下から顎を引き上げ、幼さを残す
+    k = (1 - sm(m[2] + .008, e[2] - .012, z)) * hd * fr; z = V[:, 2]; mz = lips(V)[2]; V[:, 2] += .0125 * k + .30 * np.clip(mz - z, 0, .034) * (1 - sm(.034, .075, mz - z)) * hd * fr                      # 鼻の下から顎を引き上げ、幼さを残す
     return V
 
 # 整った顔の少年: 卵形の輪郭に細い顎、切れ長で大きめの目、通った細い鼻筋、小さな口

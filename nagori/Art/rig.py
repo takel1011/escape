@@ -84,7 +84,7 @@ for nme in parts:
         m = (sm(.40, .62, gc[:, 1]) * sm(.22, .32, gc[:, 0]) * (1 - sm(.68, .78, gc[:, 0])))[:, None]; W = A * (1 - m) + Q * m
     elif nme == 'Hair':
         W = one(n, 'Head'); L = 9; t = (c[:, 1] > hd[1] + .05) & (c[:, 2] < zt) & (np.abs(c[:, 0]) < .06); v = (zt - c[:, 2]) / (zt - tp[-1][2]); m = (sm(0, .15, v) * t)[:, None]; Q = np.zeros_like(W); along(Q, 'HairTail', 3, v); W = W * (1 - m) + Q * m
-    elif nme == 'Eye': W = one(n, 'Head')
+    elif nme in ('Eye', 'Face'): W = one(n, 'Head')
     elif nme.startswith(('Belt', 'Buckle', 'Pouch', 'Tag', 'Bell', 'Sash')): W = one(n, 'Hips')
     elif nme == 'Rope': W = near_w(c, 24); W[:, [I[b] for b in names if 'Arm' in b or 'Shoulder' in b]] *= .15; W /= W.sum(1, keepdims=True); W = soften(o, W, 20)
     elif nme == 'Skin': W = near_w(c, 4)

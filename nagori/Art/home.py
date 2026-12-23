@@ -190,13 +190,13 @@ if 'hero' in sys.argv:
         sc.collection.objects.link(x)
         if x.type == 'MESH': a = x.data.color_attributes['Col']; q_ = np.empty(len(a.data) * 4); a.data.foreach_get('color', q_); q_ = q_.reshape(-1, 4); q_[:, :3] = np.clip(q_[:, :3] ** 1., 0, 1); a.data.foreach_set('color', q_.ravel())
     for x in ps:
-        if x.name in ('Hair', 'Skin', 'Eye'): x.visible_shadow = False      # 細い毛の影は頬を汚して見せるので落とさない
+        if x.name in ('Hair', 'Skin', 'Eye', 'Face'): x.visible_shadow = False      # 細い毛の影は頬を汚して見せるので落とさない
     act = [x for x in b_.actions if x.name.startswith('Walk')][0]; arm.animation_data_create(); arm.animation_data.action = act; arm.animation_data.action_slot = act.slots[0]; hp_ = PATH[2] * .45 + PATH[3] * .55; arm.location = (hp_[0], hp_[1], gz(*hp_) + .03); arm.rotation_euler = (0, 0, .35); sc.frame_set(6); bpy.context.view_layer.update(); E3 = ob.new('oar', None); sc.collection.objects.link(E3); hb = arm.pose.bones['Chest']; DD = hb.matrix.to_3x3() @ hb.bone.matrix_local.to_3x3().inverted(); E3.matrix_world = arm.matrix_world @ Matrix.Translation(hb.head + DD @ Vector((.02, .205, -.14))) @ (DD @ (Matrix.Rotation(.62, 3, 'Y') @ Matrix.Rotation(.10, 3, 'X'))).to_4x4()
     for x in oar: x.parent = E3
     hb = arm.pose.bones['Head']; DD = np.array((arm.matrix_world.to_3x3() @ hb.matrix.to_3x3() @ hb.bone.matrix_local.to_3x3().inverted())); hc_ = A(*hb.bone.head_local) + A(0, -.01, .055)
     for x in ps:   # 顔と髪は、頭を丸い塊として見た向きを混ぜて陰影をなめらかにする
-        if x.name not in ('Skin', 'Hair', 'Eye'): continue
-        n_ = len(x.data.vertices); c_ = np.empty(n_ * 3); x.data.vertices.foreach_get('co', c_); c_ = c_.reshape(-1, 3); q_ = np.empty(n_ * 3); x.data.vertices.foreach_get('normal', q_); q_ = q_.reshape(-1, 3); s_ = c_ - hc_; s_ /= np.linalg.norm(s_, axis=1)[:, None]; k_ = {'Skin': .85, 'Hair': .55, 'Eye': 1.}[x.name]; m_ = s_ * k_ + q_ * (1 - k_) + (SUN @ DD) * {'Skin': 1.0, 'Hair': .25, 'Eye': .6}[x.name]; m_ /= np.linalg.norm(m_, axis=1)[:, None] + 1e-9; lo_ = (c_[:, 2] < hc_[2] - .10) & (x.name == 'Skin'); m_[lo_] = q_[lo_]; a = x.data.attributes.new('Nrm', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', (m_ @ DD.T).ravel())
+        if x.name not in ('Skin', 'Hair', 'Eye', 'Face'): continue
+        n_ = len(x.data.vertices); c_ = np.empty(n_ * 3); x.data.vertices.foreach_get('co', c_); c_ = c_.reshape(-1, 3); q_ = np.empty(n_ * 3); x.data.vertices.foreach_get('normal', q_); q_ = q_.reshape(-1, 3); s_ = c_ - hc_; s_ /= np.linalg.norm(s_, axis=1)[:, None]; k_ = {'Skin': .85, 'Face': .88, 'Hair': .45, 'Eye': 1.}[x.name]; m_ = s_ * k_ + q_ * (1 - k_) + (SUN @ DD) * {'Skin': 1.0, 'Face': 1.0, 'Hair': .25, 'Eye': 1.6}[x.name]; m_ /= np.linalg.norm(m_, axis=1)[:, None] + 1e-9; lo_ = (c_[:, 2] < hc_[2] - .10) & (x.name == 'Skin'); m_[lo_] = q_[lo_]; a = x.data.attributes.new('Nrm', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', (m_ @ DD.T).ravel())
 W = next((int(a) for a in sys.argv[1:] if a.isdigit()), 900); H = int(W * .765); r = sc.render; r.engine = 'CYCLES'; sc.cycles.use_denoising = False; r.resolution_x, r.resolution_y = W, H; sc.view_settings.view_transform = 'Raw'; r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_depth = '32'; r.film_transparent = True; sc.cycles.max_bounces = 2
 cam = bpy.data.cameras.new('C'); cam.lens = 38; o = ob.new('C', cam); sc.collection.objects.link(o); sc.camera = o; o.location = (2.6, -20.4, 7.9); cam.clip_end = 600; HP = A(*arm.location) if 'hero' in sys.argv else None; o.rotation_euler = (A(.5, 0, 4.35) - A(*o.location)).tolist() and Vector((A(.5, 0, 4.35) - A(*o.location)).tolist()).to_track_quat('-Z', 'Y').to_euler()
 if 'near' in sys.argv or 'face' in sys.argv:
@@ -218,6 +218,6 @@ def leaflight():   # 葉のかたまりは、影で潰さず向きだけで明�
 def shot(kind, spp):
     m = material(kind); m2 = leaflight() if kind == 'light' else m; wd.node_tree.nodes['Background'].inputs[1].default_value = 1 if kind == 'light' else 0
     for x in ob:
-        if x.type == 'MESH': x.data.materials.clear(); x.data.materials.append(m2 if x.name in ('Leaves', 'Skin', 'Eye') else m)
+        if x.type == 'MESH': x.data.materials.clear(); x.data.materials.append(m2 if x.name in ('Leaves', 'Skin', 'Eye', 'Face', 'Hair') else m)
     sc.cycles.samples = spp; sc.cycles.use_denoising = kind == 'light'; r.filepath = OUT + f'/_{kind}{len(sys.argv)}{sys.argv[-1]}.exr'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(r.filepath, check_existing=False); im.colorspace_settings.name = 'Non-Color'; a = np.empty(W * H * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(H, W, 4)[::-1]
 al, li, no, de = shot('albedo', 14), shot('light', 56), shot('normal', 6), shot('depth', 6); np.savez_compressed(OUT + '/' + ('near' if 'near' in sys.argv else 'face' if 'face' in sys.argv else 'home') + '_pass.npz', al=al, li=li, no=no, de=de)
