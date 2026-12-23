@@ -52,7 +52,7 @@
   // ---- 毎コマ ----
   let camAt = null, cine = null; const F = V3(0, 0, 0), look = V3(0, 0, 0), sp = document.createElement('span');
   function step(dt) {
-    clock += dt; Paint.U.time.value = clock; waits = waits.filter(w => clock < w[0] || (w[1](), false)); read(); if (key.q) view.yaw = 0; fade += clamp(fadeTo - fade, -dt * 1.1, dt * .9); Paint.V.fade.value = fade; if (!calm) Paint.V.boil.value = Math.floor(clock * 5) % 4;
+    clock += dt; Paint.U.time.value = clock; waits = waits.filter(w => clock < w[0] || (w[1](), false)); read(); if (key.q) view.yaw = 0; fade += clamp(fadeTo - fade, -dt * 1.1, dt * .9); Paint.V.fade.value = fade; if (!calm) Paint.V.boil.value = Math.floor(clock * 3) % 4;
     if (act && talking) { act = false; talking.i++; if (talking.i >= talking.lines.length) { const t = talking; talking = null; show(); t.ok(); } else show(); }
     const p0 = tide; tide += clamp(tideTo - tide, -dt / 5, dt / 7); const lv = -1.9 + (LEVEL + 1.9) * ease(clamp(tide, 0, 1)); sea.visible = tide > .001; sea.position.z = lv; Paint.U.sea.value = lv; if (p0 !== tide && (clock * 8 | 0) !== ((clock - dt) * 8 | 0)) statics = Math.max(statics, 1);
     let run = 0, tgt = 0; const free = state === 'play' && hero.lock <= 0 && !talking;

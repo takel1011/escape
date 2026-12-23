@@ -87,7 +87,7 @@ void main() {
   vec3 nx = GX(n), ny = GY(n), cx = GX(c), cy = GY(c), a = sqrt(nx * nx + ny * ny), b = sqrt(cx * cx + cy * cy); float en = a.x + a.y + a.z, ec = b.x + b.y + b.z, ez = length(vec2(GX(z), GY(z))), zz = exp(z[4]), near = 1. - ss(16., 60., zz) * .8;
   float wat = step(.2, id) * step(id, .3), e = clamp(ss(1.0, 2.8, en) * .55 + ss(.05, .16, ez) + ss(.8, 1.9, ec) * .55 * (1. - wat), 0., 1.) * near, r = clamp(ss(.05, .16, ez) + ss(.8, 1.9, ec) * .8 * (1. - wat), 0., 1.) * near; o = vec4(e, r, near, 1.);
 }`;
-  const COMP = COM + `out vec4 o; uniform vec2 offW, offH, sky; uniform float boil, fade;
+  const COMP = COM + `out vec4 o; uniform vec2 offW, offH, sky; uniform float boil, fade, hand;   // hand = 手描きの強さ 0..1
 vec2 px0;
 float N1(vec2 p, vec2 s, float ang, vec2 seed, int oc) { float c = cos(ang), q = sin(ang); vec2 u = vec2(p.x * c + p.y * q, -p.x * q + p.y * c) / (s * S * 256.) + seed; float a = 1., t = 0.; for (int k = 0; k < oc; k++) { t += a * (textureLod(tn, u, 0.).r - .5); u = u * 2. + .37; a *= .55; } return t * 4.6; }
 vec2 N2(vec2 p, float s, vec2 seed) { vec2 u = p / (s * S * 256.) + seed; return ((textureLod(tn, u, 0.).rg - .5) + .55 * (textureLod(tn, u * 2. + .37, 0.).ba - .5)) * 4.6; }
@@ -96,22 +96,23 @@ float hatch(vec2 p, float ang, float gap, vec2 seed, float amt) { float u = p.x 
 float E(vec2 p) { return textureLod(te, p / res, 0.).r; }
 void main() {
   vec2 f = gl_FragCoord.xy; float hero = step(.75, textureLod(t1, f / res, 0.).a); vec2 p = f - mix(offW, offH, hero), bs = vec2(boil * .173, boil * .311);
-  float busy = ss(.16, .40, textureLod(te, f / res, log2(max(S, .5) * 13.)).r), press = clamp(.72 + .42 * N1(p, vec2(34.), 0., vec2(.8, .1), 3), .15, 1.25);
-  vec2 w1 = f + N2(p, 38., vec2(.11, .7) + bs) * 1.5 * S, w2 = f + N2(p, 38., vec2(.43, .2) + bs) * 1.7 * S; float e = E(w1), k = .9 * S; float e2 = max(max(E(w1 + vec2(k, 0)), E(w1 - vec2(k, 0))), max(E(w1 + vec2(0, k)), E(w1 - vec2(0, k)))); e = max(e, e2 * .6 * step(.85, press)); e = min(1., (e * .6 + e2 * .4) * 1.35);
-  float l2 = E(w2) * ss(.0, .9, N1(p, vec2(60.), 0., vec2(.9, .33) + bs, 2)) * .55, ink = clamp(max(e * press, l2) * (1. - .75 * busy) * (.80 + .25 * N1(p, vec2(2.2), 0., vec2(.4), 1)), 0., .95);
-  vec2 wc = (f + N2(p, 46., vec2(.31, .55)) * 2.1 * S) / res; vec4 a = textureLod(t0, wc, 0.), g = textureLod(t1, wc, 0.); float d = textureLod(td, wc, 0.).r, d0 = textureLod(td, f / res, 0.).r; bool on = d < .99999; float z = on ? vz(d) : 400., far = ss(24., 95., z) * 1.3, near = 1. - ss(16., 60., z) * .8, id = g.a, gh = step(.4, id) * step(id, .6), wat = step(.2, id) * step(id, .3);
+  float wb = mix(.3, 1., hand), soft = mix(.25, 1., hand);
+  float busy = ss(.16, .40, textureLod(te, f / res, log2(max(S, .5) * 13.)).r), press = mix(.74, clamp(.72 + .42 * N1(p, vec2(34.), 0., vec2(.8, .1), 3), .15, 1.25), soft);
+  vec2 w1 = f + N2(p, 38., vec2(.11, .7) + bs) * 1.5 * S * wb, w2 = f + N2(p, 38., vec2(.43, .2) + bs) * 1.7 * S * wb; float e = E(w1), k = .9 * S; float e2 = max(max(E(w1 + vec2(k, 0)), E(w1 - vec2(k, 0))), max(E(w1 + vec2(0, k)), E(w1 - vec2(0, k)))); e = max(e, e2 * .6 * step(.85, press)); e = min(1., (e * .6 + e2 * .4) * 1.35);
+  float l2 = E(w2) * ss(.0, .9, N1(p, vec2(60.), 0., vec2(.9, .33) + bs, 2)) * .55 * hand, ink = clamp(max(e * press, l2) * (1. - .75 * busy) * (.80 + .25 * N1(p, vec2(2.2), 0., vec2(.4), 1)) * mix(.72, 1., hand), 0., .95);
+  vec2 wc = (f + N2(p, 46., vec2(.31, .55)) * 2.1 * S * wb) / res; vec4 a = textureLod(t0, wc, 0.), g = textureLod(t1, wc, 0.); float d = textureLod(td, wc, 0.).r, d0 = textureLod(td, f / res, 0.).r; bool on = d < .99999; float z = on ? vz(d) : 400., far = ss(24., 95., z) * 1.3, near = 1. - ss(16., 60., z) * .8, id = g.a, gh = step(.4, id) * step(id, .6), wat = step(.2, id) * step(id, .3);
   float su = a.a, sk = g.z * 2., sh = ss(.18, .52, su + .10 * N1(p, vec2(20., 9.), -.5, vec2(.1), 3)), ao = mix(.38, 1., ss(.08, .85, sk)); vec3 C = a.rgb + (a.rgb - dot(a.rgb, vec3(1. / 3.))) * .10;
   vec3 lit = C * vec3(1., .98, .925) * 1.02 + .035, shd = C * mix(vec3(.702, .651, .839), vec3(.62, .78, .93), wat) * (.80 + .22 * ao), img = mix(shd, lit, sh); if (gh > .5) img = mix(C * .86, C * 1.04, sh);
-  float pig = clamp(1. + .085 * N1(p, vec2(70., 45.), 0., vec2(.12, .6), 3) + .050 * N1(p, vec2(26., 3.2), .62, vec2(.5, .2), 3) + .030 * N1(p, vec2(2.), 0., vec2(.6), 1), .6, 1.4); img = PAPER * (1. - (1. - img / PAPER) * pig);
+  float pig = clamp(1. + soft * (.085 * N1(p, vec2(70., 45.), 0., vec2(.12, .6), 3) + .050 * N1(p, vec2(26., 3.2), .62, vec2(.5, .2), 3) + .030 * N1(p, vec2(2.), 0., vec2(.6), 1)), .6, 1.4); img = PAPER * (1. - (1. - img / PAPER) * pig);
   float eb = textureLod(te, f / res, log2(max(S, .4) * 5.2)).g, rim = clamp(eb * 1.5, 0., 1.) * (1. - .6 * busy); img *= 1. - .13 * rim;
-  float gap = ss(.75, 1.25, N1(p, vec2(24., 11.), .6, vec2(.77, .3), 3)) * clamp(eb * 3.2, 0., 1.) * sh * (1. - .8 * busy) * (1. - gh); img = mix(img, PAPER, gap * .8); img = mix(img, vec3(.812, .918, .878), min(far * .60, .78));
+  float gap = ss(.75, 1.25, N1(p, vec2(24., 11.), .6, vec2(.77, .3), 3)) * clamp(eb * 3.2, 0., 1.) * sh * (1. - .8 * busy) * (1. - gh); img = mix(img, PAPER, gap * .8 * hand); img = mix(img, vec3(.812, .918, .878), min(far * .60, .78));
   // クレヨンの空と、塗り残しの雲
-  vec2 q = vec2(f.x, res.y - f.y) / res.y, Q = q + sky; float t = clamp(Q.y / .62, 0., 1.); vec3 sc = mix(vec3(.373, .765, .839), vec3(.847, .941, .875), t); sc = mix(PAPER, sc, clamp(.80 + .20 * N1(p, vec2(60., 3.4), .35, vec2(.21, .4), 3), 0., 1.1)); float X = mod(Q.x, 2.4), cl = -1.;
+  vec2 q = vec2(f.x, res.y - f.y) / res.y, Q = q + sky; float t = clamp(Q.y / .62, 0., 1.); vec3 sc = mix(vec3(.373, .765, .839), vec3(.847, .941, .875), t); sc = mix(PAPER, sc, clamp(.80 + .10 * (1. - soft) + .20 * soft * N1(p, vec2(60., 3.4), .35, vec2(.21, .4), 3), 0., 1.1)); float X = mod(Q.x, 2.4), cl = -1.;
   vec3 cs[8] = vec3[8](vec3(1.02, .20, .16), vec3(1.17, .165, .13), vec3(.90, .235, .09), vec3(.36, .10, .10), vec3(.50, .13, .08), vec3(1.74, .27, .12), vec3(1.90, .23, .10), vec3(2.16, .11, .07)); for (int i = 0; i < 8; i++) { float dy = Q.y - cs[i].y; cl = max(cl, 1. - length(vec2((X - cs[i].x) / 1.7, dy * (dy > 0. ? 1.9 : 1.))) / cs[i].z); }
   float cn = cl + .16 * N1((Q + 1.) * res.y, vec2(60.), 0., vec2(.11, .9), 4), cc = ss(.02, .10, cn), low = ss(.30, .75, cn + (Q.y - .20) * 2.2); sc = mix(sc, mix(PAPER, vec3(.663, .796, .878), low * .35), cc); float ci = ss(.0, .5, cc) * ss(1., .5, cc) * .32 * press;
   if (!on) { img = sc; ink = max(ink, ci); }
   float dk = on ? ss(.35, .95, 1. - sh) * max(0., 1. - far) * near * (1. - .65 * ss(.10, .30, textureLod(te, f / res, log2(max(S, .4) * 16.)).r)) * (1. - gh) * (1. - wat * .8) : 0.;
-  float hh = clamp(hatch(p, -.62, 6.6, vec2(.51) + bs, dk * .85) * .34 + hatch(p, .75, 7.4, vec2(.61, .2) + bs, dk * ss(.62, .40, ao) * .7) * .22, 0., .55); img = mix(img, img * vec3(.353, .290, .471), hh);
+  float hh = clamp(hatch(p, -.62, 6.6, vec2(.51) + bs, dk * .85) * .34 + hatch(p, .75, 7.4, vec2(.61, .2) + bs, dk * ss(.62, .40, ao) * .7) * .22, 0., .55) * hand; img = mix(img, img * vec3(.353, .290, .471), hh);
   vec3 ic = mix(INK, vec3(.16, .36, .58), max(gh, wat * .8)); img = mix(img, img * .22 + ic * .78, ink * mix(1., .75, max(gh, wat)));
   img = clamp(img, 0., 1.) * (1. + .020 * N1(f, vec2(1.6), 0., vec2(.71), 2)); float L = dot(img, vec3(1. / 3.)); img = L + (img - L) * 1.06;
   vec2 v = abs(f / res - .5) * 2.; float ed = max(v.x, v.y * 1.0) + .018 * N1(f, vec2(40.), 0., vec2(.3), 3); img = mix(img, PAPER, ss(.965, .995, ed));   // 画用紙のふち
@@ -122,7 +123,7 @@ void main() {
   const shadowOf = m => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, defines: m.defines, vertexShader: VERT, fragmentShader: SHF, side: THREE.DoubleSide, uniforms: m.uniforms });
   let R, tG, tE, qs, qc, tri, W = 0, H = 0, sS, sD, cS, cD;
   const pass = (fs, u) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: QV, fragmentShader: fs, depthTest: false, depthWrite: false, uniforms: u });
-  const V = { t0: { value: null }, t1: { value: null }, td: { value: null }, te: { value: null }, tn: { value: null }, res: { value: new THREE.Vector2() }, S: { value: 1 }, offW: { value: new THREE.Vector2() }, offH: { value: new THREE.Vector2() }, sky: { value: new THREE.Vector2() }, boil: { value: 0 }, fade: { value: 0 } };
+  const V = { t0: { value: null }, t1: { value: null }, td: { value: null }, te: { value: null }, tn: { value: null }, res: { value: new THREE.Vector2() }, S: { value: 1 }, offW: { value: new THREE.Vector2() }, offH: { value: new THREE.Vector2() }, sky: { value: new THREE.Vector2() }, boil: { value: 0 }, hand: { value: .45 }, fade: { value: 0 } };
   function shadowCam(n, r) { const t = new THREE.WebGLRenderTarget(n, n, { depthTexture: new THREE.DepthTexture(n, n, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); const c = new THREE.OrthographicCamera(-r, r, r, -r, 1, 90); c.up.set(0, 0, 1); return [t, c]; }
   function init(canvas) {
     R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); R.autoClear = true; R.setPixelRatio(1); R.setClearColor(0, 0);

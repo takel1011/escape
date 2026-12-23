@@ -15,9 +15,10 @@ namespace Nagori
         [Tooltip("太陽の来る方向")] public Vector3 sun = new Vector3(-.55f, .85f, -.62f);
         [Tooltip("固定の影をつくる範囲の中心")] public Vector3 shadowCenter = new Vector3(1, 1, -4);
         [Range(.3f, 1)] public float quality = 1;
+        [Tooltip("手描きの強さ。斜線の影・線のゆれ・絵の具のむら。1で最大")] [Range(0, 1)] public float hand = .45f;
         [Range(.5f, 2)] public float penWidth = 1;
         [Range(0, 2)] public float wind = 1;
-        [Tooltip("線を描き直す速さ (1秒に何回)。0で止まる")] [Range(0, 12)] public float redraw = 5;
+        [Tooltip("線を描き直す速さ (1秒に何回)。0で止まる")] [Range(0, 12)] public float redraw = 3;
 
         [System.NonSerialized] public float Fade = 1.35f, Sea = -9, Clock;
         [System.NonSerialized] public Vector2 Sky = new Vector2(.6f, 0);
@@ -96,7 +97,7 @@ namespace Nagori
 
             Scroll(w, h);
             mat.SetTexture("_FormA", a); mat.SetTexture("_FormB", b); mat.SetTexture("_FormC", c); mat.SetTexture("_Grain", grain); mat.SetVector("_PaintRes", new Vector4(w, h, Mathf.Max(w, h) / 900f, penWidth));
-            mat.SetVector("_InkScroll", new Vector4(scrollScene.x, scrollScene.y, scrollHero.x, scrollHero.y)); mat.SetVector("_SkyScroll", Sky); mat.SetFloat("_Boil", Mathf.Floor(Clock * redraw) % 4); mat.SetFloat("_Fade", Fade);
+            mat.SetVector("_InkScroll", new Vector4(scrollScene.x, scrollScene.y, scrollHero.x, scrollHero.y)); mat.SetVector("_SkyScroll", Sky); mat.SetFloat("_Boil", Mathf.Floor(Clock * redraw) % 4); mat.SetFloat("_Fade", Fade); mat.SetFloat("_Hand", hand);
             Graphics.Blit(null, edge, mat, 0); mat.SetTexture("_EdgeTex", edge);
             if (w == sw && h == sh) { Graphics.Blit(null, dst, mat, 1); return; }
             var t = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear); t.filterMode = FilterMode.Bilinear; Graphics.Blit(null, t, mat, 1); Graphics.Blit(t, dst); RenderTexture.ReleaseTemporary(t);
