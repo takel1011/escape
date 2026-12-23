@@ -1,0 +1,1 @@
+{ "name": "Nagori.Editor", "references": ["Nagori.Core", "Nagori.Game", "UnityEngine.UI"], "includePlatforms": ["Editor"] }

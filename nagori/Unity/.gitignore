@@ -1,0 +1,12 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uilds/
+/*.csproj
+/*.sln
+/*.slnx
+/Assets/Nagori/Built/Meshes/
+/Assets/Nagori/Built/Meshes.meta
+.DS_Store

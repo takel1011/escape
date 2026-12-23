@@ -1,0 +1,1 @@
+{ "name": "Nagori.Game", "references": ["Nagori.Core", "UnityEngine.UI"], "autoReferenced": true }
