@@ -19,7 +19,7 @@ def target(V, name, w):
         if ln[0] in '#\n': continue
         i, x, y, z = ln.split()[:4]; V[int(i)] += w * np.array([float(x), float(y), float(z)])
 
-def body(child=.78, race=(('asian', .55), ('caucasian', .45)), muscle=.1, thin=.75, tall=.30, ideal=.5, face=()):
+def body(child=1.0, race=(('asian', .55), ('caucasian', .45)), muscle=.1, thin=.55, tall=.42, ideal=.5, face=()):
     """child 0=青年 1=子ども, muscle 0=並 1=最大, thin 0=並 1=最も細い"""
     V, UV, G = base()
     for a, wa in (('young', 1 - child), ('child', child)):
@@ -33,9 +33,10 @@ def body(child=.78, race=(('asian', .55), ('caucasian', .45)), muscle=.1, thin=.
     V = np.stack([V[:, 0], -V[:, 2], V[:, 1]], 1) / 10     # メートル、Zが上、正面は-Y
     V[:, 2] -= min(V[i, 2] for f in G['body'] for i, _ in f); return V, UV, G
 
-# 物静かな少年: 頬は薄く、目は細めで伏しがち、口角はわずかに下がる
-FACE = [('head/head-oval', .35), ('head/head-fat-decr', .45), ('cheek/*-cheek-volume-decr', .35), ('cheek/*-cheek-bones-incr', .15), ('chin/chin-triangle', .25), ('chin/chin-jaw-drop-decr', .15), ('nose/nose-scale-horiz-decr', .25), ('nose/nose-point-up', .10), ('nose/nose-hump-incr', .12),
-  ('eyes/*-eye-height2-decr', .30), ('eyes/*-eye-eyefold-down', .30), ('eyes/*-eye-corner2-down', .35), ('eyes/*-eye-bag-incr', .12), ('mouth/mouth-angles-down', .30), ('mouth/mouth-scale-horiz-decr', .25), ('mouth/mouth-upperlip-volume-decr', .15), ('neck/neck-scale-horiz-decr', .2)]
+# 整った顔の少年: 目はやや大きく、鼻と口は小さく、頬に少し丸み。目尻と口角だけがわずかに下がる
+FACE = [('head/head-oval', .30), ('head/head-age-decr', .35), ('head/head-scale-horiz-incr', .20), ('head/head-scale-depth-incr', .20), ('head/head-scale-vert-incr', .15), ('cheek/*-cheek-volume-incr', .15), ('chin/chin-triangle', .35), ('chin/chin-width-decr', .30), ('chin/chin-height-decr', .20), ('chin/chin-jaw-drop-decr', .20),
+  ('nose/nose-scale-horiz-decr', .45), ('nose/nose-scale-vert-decr', .20), ('nose/nose-volume-decr', .30), ('nose/nose-point-up', .15), ('nose/nose-nostrils-width-decr', .30),
+  ('eyes/*-eye-scale-incr', 1.0), ('eyes/*-eye-height2-incr', .55), ('eyes/*-eye-height1-incr', .25), ('eyes/*-eye-height3-incr', .25), ('eyes/*-eye-corner2-down', .15), ('eyes/*-eye-bag-decr', .50), ('mouth/mouth-angles-up', .10), ('mouth/mouth-scale-horiz-decr', .50), ('neck/neck-scale-horiz-decr', .25)]
 
 def part(V, UV, G, names, name):
     F = [f for n in names for f in G[n]]; ids = sorted({i for f in F for i, _ in f}); m = {v: k for k, v in enumerate(ids)}
