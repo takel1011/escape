@@ -229,4 +229,38 @@ def shot(kind, spp):
     for x in ob:
         if x.type == 'MESH': x.data.materials.clear(); x.data.materials.append(m2 if x.name in ('Leaves', 'Skin', 'Eye', 'Face', 'Hair') or x.name.endswith(('.Face', '.Eye', '.Hair', '.Skin')) else m)
     sc.cycles.samples = spp; sc.cycles.use_denoising = kind == 'light'; r.filepath = OUT + f'/_{kind}_' + '_'.join(sys.argv[1:]) + '.exr'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(r.filepath, check_existing=False); im.colorspace_settings.name = 'Non-Color'; a = np.empty(W * H * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(H, W, 4)[::-1]
+if 'film' in sys.argv:   # 立つ→歩く→走る を道に沿って。home.py 幅 film 始め 終わり 飛ばし
+    import pickle, boy as BY, motion as MO
+    from scipy.interpolate import PchipInterpolator as PI
+    b_ = pickle.load(open(OUT + '/boy.pkl', 'rb')); cl = b_['clips']; SC = 1.12; pw, prw = cl['Walk'], cl['Run']; seq = []; s_ = .7; NI, NW, NR, BL = 26, 92, 56, 9
+    leg_ = [[x[0] for x in b_['bones']].index(n) for n in ('UpperLeg.L', 'UpperLeg.R', 'LowerLeg.L', 'LowerLeg.R')]; nw, nr = len(pw['D']), len(prw['D']); df = lambda A_, B_: ((A_[leg_] - B_[leg_]) ** 2).sum()
+    st_w = min(range(nw), key=lambda k: df(cl['Idle']['D'][NI], pw['D'][k])); st_r = min(range(nr), key=lambda k: df(pw['D'][(st_w + NW) % nw], prw['D'][k])); mixp = lambda P, Q, t: (MO.ortho(P[0] * (1 - t) + Q[0] * t), P[1] * (1 - t) + Q[1] * t, MO.ortho(P[2] * (1 - t) + Q[2] * t), P[3] * (1 - t) + Q[3] * t)
+    get = lambda c, k: (cl[c]['D'][k % len(cl[c]['D'])], cl[c]['X'][k % len(cl[c]['D'])], cl[c]['oar'][0][k % len(cl[c]['D'])], cl[c]['oar'][1][k % len(cl[c]['D'])])
+    for f in range(NI + NW + NR):
+        tw, tr = sm(NI, NI + BL, f), sm(NI + NW, NI + NW + BL, f); P = get('Idle', f)
+        if tw > 0: P = mixp(P, get('Walk', st_w + f - NI), tw)
+        if tr > 0: P = mixp(P, get('Run', st_r + f - NI - NW), tr)
+        seq.append((P, s_)); s_ += (pw['speed'] * tw * (1 - tr) + prw['speed'] * tr) / 30 * SC
+    pp = np.array(PATH[::-1])[:, :2]; pl_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pp, axis=0), axis=1))]); cur = PI(pl_, pp); at_ = lambda q: cur(np.clip(q, 0, pl_[-1])); dg = bpy.context.evaluated_depsgraph_get()
+    def hz(q):   # 丸太の段も踏む
+        x, y = at_(q); g0 = gz(x, y); hit = sc.ray_cast(dg, Vector((x, y, g0 + .45)), Vector((0, 0, -1)), distance=.6); return max(g0, hit[1][2]) if hit[0] else g0
+    qs = np.arange(-.6, 10, .05); hs = np.array([hz(q) for q in qs]); hs = np.convolve(np.pad(hs, 6, 'edge'), np.ones(13) / 13, 'valid'); obs = {}
+    for k, (V, F, Co, Nn, W_) in b_['parts'].items():
+        me = bpy.data.meshes.new('b'); me.from_pydata(V.tolist(), [], F); me.shade_smooth(); q_ = np.ones((len(V), 4)); q_[:, :3] = Co; me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', q_.ravel()); me.attributes.new('Nrm', 'FLOAT_VECTOR', 'POINT'); x_ = ob.new('boy.' + k, me); sc.collection.objects.link(x_); x_.visible_shadow = k not in ('Face', 'Eye', 'Hair'); obs[k] = x_
+    tr_ = np.array([[*at_(q), np.interp(q, qs, hs)] for _, q in seq]); tc = np.stack([np.convolve(np.pad(tr_[:, i], 20, 'edge'), np.ones(41) / 41, 'valid') for i in range(3)], -1); cam.lens = 46; CP = A(2.9, -13.2, 0); CP[2] = gz(CP[0], CP[1]) + 1.75
+    def put(f):
+        (D_, X_, OR, OT), q = seq[f]; b_['clips']['_'] = dict(D=[D_], X=[X_], oar=([OR], [OT])); d_ = at_(q + .35) - at_(q - .35); Ry = np.array(Matrix.Rotation(math.atan2(d_[1], d_[0]) + math.pi / 2 + (.0 if f > NI else 0), 3, 'Z'))
+        for k, (V, F, Co, Nn) in BY.posed(b_, '_', 0).items():
+            me = obs[k].data; me.vertices.foreach_set('co', (V @ Ry.T * SC + tr_[f]).ravel()); m_ = Nn @ Ry.T; bias = {'Face': 1.0, 'Skin': .6, 'Eye': 1.6, 'Hair': .25}.get(k, 0); m_ = m_ + SUN * bias if bias else m_ * 0; m_ /= np.linalg.norm(m_, axis=1)[:, None] + 1e-9; me.attributes['Nrm'].data.foreach_set('vector', m_.ravel()); me.update()
+        t_ = tc[f] + A(0, 0, .80); o.location = CP; o.rotation_euler = Vector((t_ - CP).tolist()).to_track_quat('-Z', 'Y').to_euler()
+    i_ = sys.argv.index('film'); f0, f1, fs = (int(a) for a in sys.argv[i_ + 1:i_ + 4]); H = int(W * .5625) // 2 * 2; r.resolution_y = H; r.use_persistent_data = True; fr = range(f0, min(f1, len(seq)), fs); os.makedirs(OUT + '/film', exist_ok=True); acc = {f: {} for f in fr}; print('コマ数', len(seq), flush=True)
+    import time
+    for kind, key, spp in (('albedo', 'al', 8), ('light', 'li', 24), ('normal', 'no', 4), ('depth', 'de', 4)):
+        t0 = time.time(); m = material(kind); m2 = leaflight() if kind == 'light' else m; wd.node_tree.nodes['Background'].inputs[1].default_value = 1 if kind == 'light' else 0; sc.cycles.samples = spp; sc.cycles.use_denoising = kind == 'light'
+        for x in ob:
+            if x.type == 'MESH': x.data.materials.clear(); x.data.materials.append(m2 if x.name == 'Leaves' or x.name.endswith(('.Face', '.Eye', '.Hair', '.Skin')) else m)
+        for f in fr: put(f); r.filepath = OUT + f'/_film_{f0}_{kind}.exr'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(r.filepath, check_existing=False); im.colorspace_settings.name = 'Non-Color'; a = np.empty(W * H * 4, np.float32); im.pixels.foreach_get(a); bpy.data.images.remove(im); acc[f][key] = a.reshape(H, W, 4)[::-1].astype(np.float16)
+        print(kind, round((time.time() - t0) / len(fr), 1), '秒/コマ', flush=True)
+    for f in fr: np.savez(OUT + f'/film/{f:04d}.npz', **acc[f])
+    sys.exit()
 al, li, no, de = shot('albedo', 14), shot('light', 56), shot('normal', 6), shot('depth', 6); np.savez_compressed(OUT + '/' + (('cast' if len(cast) > 1 else cast[0] + ('_face' if 'face' in sys.argv else '')) if cast else 'near' if 'near' in sys.argv else 'face' if 'face' in sys.argv else 'home') + '_pass.npz', al=al, li=li, no=no, de=de)
