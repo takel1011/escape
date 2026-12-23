@@ -14,6 +14,8 @@ Unity版に使う素材を、Blender (`pip install bpy==5.3.1`) のスクリプ�
 
 候補6人: `heroes_cast.py [名前...]` → `home.py 1700 shio nagi yoru kai sora kuro` で並び、`home.py 760 shio tall` で全身、`home.py 720 shio face` で顔 → `inkwash.py`
 
+素朴な少年 (いまの方向): 服3種 `plain1..3`、目6種 `eye_sea eye_dot eye_ember eye_drop eye_moon eye_wash`。使い方は同じ (`face zoom` で目に寄る)
+
 ## 使った素材
 - 人体: MakeHuman (CC0)
 - 動き: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

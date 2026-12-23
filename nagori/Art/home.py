@@ -197,7 +197,7 @@ if 'hero' in sys.argv:
     for x in ps:   # 顔と髪は、頭を丸い塊として見た向きを混ぜて陰影をなめらかにする
         if x.name not in ('Skin', 'Hair', 'Eye', 'Face'): continue
         n_ = len(x.data.vertices); c_ = np.empty(n_ * 3); x.data.vertices.foreach_get('co', c_); c_ = c_.reshape(-1, 3); q_ = np.empty(n_ * 3); x.data.vertices.foreach_get('normal', q_); q_ = q_.reshape(-1, 3); s_ = c_ - hc_; s_ /= np.linalg.norm(s_, axis=1)[:, None]; k_ = {'Skin': .85, 'Face': .88, 'Hair': .45, 'Eye': 1.}[x.name]; m_ = s_ * k_ + q_ * (1 - k_) + (SUN @ DD) * {'Skin': 1.0, 'Face': 1.0, 'Hair': .25, 'Eye': 1.6}[x.name]; m_ /= np.linalg.norm(m_, axis=1)[:, None] + 1e-9; lo_ = (c_[:, 2] < hc_[2] - .10) & (x.name == 'Skin'); m_[lo_] = q_[lo_]; a = x.data.attributes.new('Nrm', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', (m_ @ DD.T).ravel())
-cast = [a for a in sys.argv if a in ('shio', 'nagi', 'yoru', 'kai', 'sora', 'kuro')]
+cast = [a for a in sys.argv[1:] if os.path.exists(OUT + f'/hero_{a}.pkl')]
 if cast:   # 主人公の候補を立たせる
     import pickle; row = len(cast) > 1; HP0 = PATH[2] * .45 + PATH[3] * .55
     for i, n in enumerate(cast):
@@ -209,7 +209,7 @@ cam = bpy.data.cameras.new('C'); cam.lens = 38; o = ob.new('C', cam); sc.collect
 if not cast and ('near' in sys.argv or 'face' in sys.argv):
     hd_ = arm.matrix_world @ arm.pose.bones['Head'].head; tg_ = A(*hd_) + (A(0, 0, -.52) if 'near' in sys.argv else A(0, 0, .02)); D_ = 4.6 if 'near' in sys.argv else 1.25; cam.lens = 60; o.location = tg_ + nm(A(.42, -1, .10)) * D_; o.rotation_euler = Vector((tg_ - A(*o.location)).tolist()).to_track_quat('-Z', 'Y').to_euler()
 if cast:
-    tg_ = A(HP0[0] - .95, HP0[1], gz(HP0[0] - .95, HP0[1]) + .98) if row else A(HP0[0], HP0[1] + .38, gz(HP0[0], HP0[1] + .38) + (.86 if 'face' not in sys.argv else 1.26)); cam.lens = 50; o.location = tg_ + (A(.3, -8.6, .75) if row else nm(A(.30, -1, .10)) * (3.1 if 'face' not in sys.argv else 1.35)); o.rotation_euler = Vector((tg_ - A(*o.location)).tolist()).to_track_quat('-Z', 'Y').to_euler()
+    tg_ = A(HP0[0] - .95, HP0[1], gz(HP0[0] - .95, HP0[1]) + .98) if row else A(HP0[0], HP0[1] + .38, gz(HP0[0], HP0[1] + .38) + (.86 if 'face' not in sys.argv else 1.26)); cam.lens = 50; o.location = tg_ + (A(.3, -8.6, .75) * (.62 if len(cast) < 4 else 1) if row else nm(A(.30, -1, .10)) * (3.1 if 'face' not in sys.argv else .92 if 'zoom' in sys.argv else 1.35)); o.rotation_euler = Vector((tg_ - A(*o.location)).tolist()).to_track_quat('-Z', 'Y').to_euler()
 l = bpy.data.lights.new('S', 'SUN'); l.energy = math.pi; l.angle = .035; so = ob.new('S', l); so.rotation_euler = Vector(SUN.tolist()).to_track_quat('Z', 'Y').to_euler(); sc.collection.objects.link(so); wd = bpy.data.worlds.new('W'); sc.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (0, 0, 1, 1); wd.node_tree.nodes['Background'].inputs[1].default_value = 1
 def material(kind):
     m = bpy.data.materials.new(kind); m.use_nodes = True; n, k = m.node_tree.nodes, m.node_tree.links; n.remove(n['Principled BSDF']); out = n['Material Output']; at = n.new('ShaderNodeAttribute')
