@@ -5,11 +5,14 @@ Unity版に使う素材を、Blender (`pip install bpy==5.3.1`) のスクリプ�
 | ファイル | 内容 |
 | --- | --- |
 | `human.py` `hero.py` `dress.py` | 主人公の少年。人体に布を物理計算で着せ、髪・道具・色を付ける |
+| `heroes.py` `heroes_cast.py` | 主人公の候補6人 (汐・凪・夜・貝・空・玄)。体も髪も服も一から作る |
 | `mocap.py` `rig.py` `look.py` | 実際の人の動きを骨に移す。歩き・走り・立ち・しゃがむ・攻撃3種 |
 | `home.py` `inkwash.py` | 最初の場所と、厚塗り + ペン線の画風 |
 | `land.py` `view_land.py` | 没にした写実寄りの土地。船・鯨・鐘などの部品は流用できる |
 
 順番: `hero.py` → `dress.py` → `rig.py` → `home.py 1600 hero` → `inkwash.py home_pass.npz home.png` (`hero near` / `hero face` で主人公に寄る)
+
+候補6人: `heroes_cast.py [名前...]` → `home.py 1700 shio nagi yoru kai sora kuro` で並び、`home.py 760 shio tall` で全身、`home.py 720 shio face` で顔 → `inkwash.py`
 
 ## 使った素材
 - 人体: MakeHuman (CC0)
